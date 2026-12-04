@@ -7,24 +7,24 @@
       "chunk_type": "profile_summary",
       "section": "profile_summary",
       "part": 0,
-      "chars": 810,
-      "sha1": "b776581a6041"
+      "chars": 1284,
+      "sha1": "773bf501b189"
     },
     {
       "chunk_id": "46f60cc8da10",
       "chunk_type": "profile_summary",
       "section": "profile_summary",
       "part": 1,
-      "chars": 1001,
-      "sha1": "c2327fefea02"
+      "chars": 505,
+      "sha1": "fbecbc41f57a"
     },
     {
       "chunk_id": "c82ec1e22259",
       "chunk_type": "career_objective",
       "section": "career_objective",
       "part": 0,
-      "chars": 632,
-      "sha1": "29964daf752c"
+      "chars": 610,
+      "sha1": "f9df944a36a8"
     },
     {
       "chunk_id": "08ed2afd3680",
@@ -39,8 +39,8 @@
       "chunk_type": "education",
       "section": "education",
       "part": 0,
-      "chars": 609,
-      "sha1": "325f13841933"
+      "chars": 656,
+      "sha1": "e606a3d8ef21"
     },
     {
       "chunk_id": "60076470fbad",
@@ -59,12 +59,12 @@
       "sha1": "3827e3744d7d"
     },
     {
-      "chunk_id": "3108a422d21f",
+      "chunk_id": "bf3f2c6232c0",
       "chunk_type": "experience",
       "section": "experience",
       "part": 0,
-      "chars": 412,
-      "sha1": "9f624a84690b"
+      "chars": 368,
+      "sha1": "1cd2dbc34ef4"
     },
     {
       "chunk_id": "b0826e5b3e51",

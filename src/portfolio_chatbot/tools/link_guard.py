@@ -25,9 +25,13 @@ from ..state import LinkAudit
 
 MARKDOWN_LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
 
-# Negative lookbehind for "(" so URLs already inside markdown syntax - which
-# the first pass has by then either kept or rewritten - are not matched again.
-BARE_URL_RE = re.compile(r"(?<!\()(https?://[^\s\)\"'<>]+)")
+# Negative lookbehind for "(" and "[" so URLs already inside markdown syntax -
+# which the first pass has by then either kept or rewritten - are not matched
+# again. "[" covers a link whose label is its own URL, `[https://x](https://x)`:
+# without it, and without "[]()" excluded from the URL characters, the bare
+# pass matched `https://x](https://x` as one bogus URL and deleted it, leaving
+# a broken "[)" behind.
+BARE_URL_RE = re.compile(r"(?<![\(\[])(https?://[^\s\(\)\[\]\"'<>]+)")
 
 
 def sanitize(text: str, cfg: AppConfig) -> tuple[str, LinkAudit]:

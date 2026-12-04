@@ -43,15 +43,26 @@ def reset(thread_id: str) -> None:
     st.session_state.thread_id = thread_id
 
 
+def _queue_question(question: str) -> None:
+    st.session_state.pending_question = question
+
+
 def quick_actions(cfg: AppConfig) -> None:
-    """Starter buttons, shown only on an empty conversation."""
+    """Starter buttons, shown only on an empty conversation.
+
+    The click is recorded with `on_click`, which Streamlit runs BEFORE the
+    script reruns. Setting `pending_question` from the button's return value
+    instead happened after `take_question` had already run on that rerun, so
+    the question was only picked up on the next interaction - every button
+    needed two clicks.
+    """
     if st.session_state.transcript:
         return
     actions = cfg.ui.quick_actions
     for col, action in zip(st.columns(len(actions)), actions):
         with col:
-            if st.button(action.label, use_container_width=True, help=action.question):
-                st.session_state.pending_question = action.question
+            st.button(action.label, use_container_width=True, help=action.question,
+                      on_click=_queue_question, args=(action.question,))
 
 
 def render_history(cfg: AppConfig) -> None:

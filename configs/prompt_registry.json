@@ -43,6 +43,16 @@
       "description": "Condenses older turns so history stays inside the token budget. Ported from app.py's inline summary_prompt, with one deliberate change: the hardcoded '2-3 sentences' became {max_sentences}, wired to memory.summary_max_sentences so it is tunable like every other parameter.",
       "evaluated": false
     },
+    "system.v1_persona_r2": {
+      "path": "prompts/system/v1_persona_r2.md",
+      "family": "system",
+      "version": 1,
+      "input_variables": ["context", "question", "chat_history"],
+      "status": "production",
+      "description": "system.v1_persona with one sentence of its inline 'About Me' paragraph updated: 'I am a Master's student' became 'I have completed my Master's degree (graduated May 2026, GPA 4.0)'. The stale sentence made the bot say the degree was still in progress even though the resume says it is complete. Everything else is byte-identical to v1, which stays frozen as the extracted baseline.",
+      "evaluated": false,
+      "derived_from": "system.v1_persona"
+    },
     "system.generic_persona": {
       "path": "prompts/system/generic_persona.md",
       "family": "system",

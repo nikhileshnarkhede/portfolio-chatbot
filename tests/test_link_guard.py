@@ -115,3 +115,18 @@ def test_guard_runs_even_on_an_error_reply(cfg, runnable_config):
     out = sanitize(state_for("q", draft_answer=f"Something failed, see {FORGED}"),
                    runnable_config)
     assert FORGED not in out["answer"]
+
+
+def test_link_labelled_with_its_own_url_survives(cfg):
+    """REGRESSION: `[url](url)` was mangled to "[)" by the bare-URL pass."""
+    text = f"DOI: [{ALLOWED}]({ALLOWED}) and | cell | [{ALLOWED}]({ALLOWED}) |"
+    clean, audit = strip_links(text, cfg)
+    assert clean == text
+    assert audit["stripped"] == []
+
+
+def test_forged_link_labelled_with_its_own_url_is_removed_cleanly(cfg):
+    clean, audit = strip_links(f"See [{FORGED}]({FORGED}) now.", cfg)
+    assert FORGED not in clean
+    assert "[" not in clean and ")" not in clean
+    assert FORGED in audit["stripped"]

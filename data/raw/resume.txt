@@ -12,7 +12,7 @@
 ## Profile Summary
 
 ### Nikhilesh Narkhede — Overview
-Nikhilesh Narkhede is a Machine Learning Engineer and Researcher based in San Jose, California. He holds an M.S. in Data Science from the University of Massachusetts Dartmouth (GPA 4.0/4.0, May 2026) and a B.E. in Mechanical Engineering, plus an Advanced Certification in AI & Machine Learning from IIT Kanpur. He works on model evaluation and calibration, LLM and RAG systems, physics-informed and surrogate modeling, and predictive maintenance, and currently works part-time on contract as a Machine Learning Engineer at Choir Corp (remote). He is US work authorized.
+Nikhilesh Narkhede is a Machine Learning Engineer and Researcher based in San Jose, California. He holds an M.S. in Data Science from the University of Massachusetts Dartmouth (GPA 4.0/4.0, May 2026) and a B.E. in Mechanical Engineering, plus an Advanced Certification in AI & Machine Learning from IIT Kanpur. He works on model evaluation and calibration, LLM and RAG systems, physics-informed and surrogate modeling, and predictive maintenance, and currently works as a Machine Learning Engineer at Choir Corp (remote). He is US work authorized.
 
 **Professional headline:** Machine Learning Engineer and Researcher | Model Evaluation & Calibration | LLM & RAG Systems | Physics-Informed & Surrogate Modeling | Predictive Maintenance
 
@@ -41,7 +41,7 @@ Nikhilesh Narkhede is a Machine Learning Engineer and Researcher based in San Jo
 ## Career Objective & Availability
 
 ### What Nikhilesh Is Looking For
-Nikhilesh currently works part-time on contract as a Machine Learning Engineer at Choir Corp (remote), doing machine learning and data engineering for predictive maintenance. He is based in San Jose, California and is open to Machine Learning Engineer, AI Engineer and applied ML research roles, with on-site, hybrid, or remote arrangements. He is particularly interested in model evaluation and calibration, LLM and RAG systems, physics-informed and surrogate modeling, and predictive maintenance, and in roles where clear communication and teamwork are valued.
+Nikhilesh currently works as a Machine Learning Engineer at Choir Corp (remote), doing machine learning and data engineering for predictive maintenance. He is based in San Jose, California and is open to Machine Learning Engineer, AI Engineer and applied ML research roles, with on-site, hybrid, or remote arrangements. He is particularly interested in model evaluation and calibration, LLM and RAG systems, physics-informed and surrogate modeling, and predictive maintenance, and in roles where clear communication and teamwork are valued.
 </career_objective>
 
 <about type="personal_statement">
@@ -56,7 +56,7 @@ I hold a Master's degree in Data Science (GPA 4.0), a Bachelor's degree in Mecha
 
 <institution name="University of Massachusetts Dartmouth" degree="M.S. Data Science" period="Sep 2024 – May 2026" gpa="4.0/4.0">
 ### M.S. in Data Science — University of Massachusetts Dartmouth (Sep 2024 – May 2026)
-Nikhilesh earned a Master of Science in Data Science from UMass Dartmouth with a 4.0/4.0 GPA (May 2026).
+Nikhilesh has completed his Master of Science in Data Science at UMass Dartmouth, graduating in May 2026 with a 4.0/4.0 GPA. He is no longer a student.
 - Coursework with grades: Artificial Intelligence — CIS 561 (A+); Mathematics of Deep Learning — MTH 601 (A); Advanced Machine Learning — CIS 550 (A+); Database Design — CIS 552 (A+); Math & Computational Consulting — MTH 540 (A); Advanced Mathematical Statistics — MTH 522 (A+); High Performance Scientific Computing — DSC 520 (A); Data Visualization — DSC 530 (A).
 - Member of the Big Data Club and the Gen AI Club.
 </institution>
@@ -77,9 +77,9 @@ Nikhilesh completed a full-stack AI certification (Government of India endorsed)
 <experience>
 ## Work Experience
 
-<entry role="Machine Learning Engineer (Contract, Part-Time)" company="Choir Corp" period="Jul 2026 – Present" location="Remote">
-### Machine Learning Engineer (Contract, Part-Time) — Choir Corp (Jul 2026 – Present)
-Nikhilesh works part-time on contract as a Machine Learning Engineer at Choir Corp (remote), doing machine learning and data engineering work on predictive maintenance. Project details are confidential, so he can't share specifics about the work.
+<entry role="Machine Learning Engineer" company="Choir Corp" period="Jul 2026 – Present" location="Remote">
+### Machine Learning Engineer — Choir Corp (Jul 2026 – Present)
+Nikhilesh works as a Machine Learning Engineer at Choir Corp (remote), doing machine learning and data engineering work on predictive maintenance. Project details are confidential, so he can't share specifics about the work.
 **Tools & skills:** Machine Learning, Data Engineering, Predictive Maintenance.
 </entry>
 
