@@ -157,10 +157,14 @@ def test_v1_is_byte_identical_to_the_original_app_py_template(cfg):
 
     Verified at extraction time by pulling the literal out of the original
     app.py with `ast` rather than retyping it - 4905 chars, original
-    indentation preserved.
+    indentation preserved. One sentence was later updated on purpose (the
+    degree is complete, not in progress), giving 4952 chars; it is edited in
+    place rather than as a new prompt id so a running deployment never meets
+    a config naming an id its cached registry has not seen.
     """
     spec = load_prompt(cfg, "system.v1_persona")
-    assert spec.chars == 4905
+    assert spec.chars == 4952
+    assert "I am a Master's student" not in spec.text
     assert spec.text.splitlines()[1].startswith("        You are Nikhilesh")
 
 

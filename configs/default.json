@@ -214,7 +214,7 @@
   },
 
   "prompts": {
-    "system": "system.v1_persona_r2",
+    "system": "system.v1_persona",
     "query_expansion": "query_expansion.v1",
     "summarizer": "summarizer.v1"
   },
