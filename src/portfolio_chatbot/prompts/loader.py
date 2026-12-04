@@ -58,8 +58,28 @@ def placeholders(text: str) -> set[str]:
     return set(_PLACEHOLDER_RE.findall(text))
 
 
-@lru_cache(maxsize=8)
+def _stamp(path: str) -> tuple[int, int]:
+    """(mtime_ns, size) of a file, part of every cache key below.
+
+    Streamlit Cloud applies a git push by swapping files under a RUNNING
+    process. Caches keyed on the path alone kept serving the old registry, so
+    a config that named a newly registered prompt failed with "Unknown prompt
+    id" until the app was rebooted. Keying on the file's stamp makes a changed
+    file a cache miss.
+    """
+    try:
+        st = Path(path).stat()
+    except OSError:
+        return (0, 0)
+    return (st.st_mtime_ns, st.st_size)
+
+
 def _read_registry(registry_path: str) -> dict:
+    return _read_registry_at(registry_path, _stamp(registry_path))
+
+
+@lru_cache(maxsize=8)
+def _read_registry_at(registry_path: str, stamp: tuple[int, int]) -> dict:
     path = Path(registry_path)
     if not path.exists():
         raise FileNotFoundError(f"Prompt registry not found: {path}")
@@ -70,9 +90,13 @@ def _read_registry(registry_path: str) -> dict:
     return prompts
 
 
-@lru_cache(maxsize=32)
 def _load(registry_path: str, prompt_id: str) -> PromptSpec:
-    prompts = _read_registry(registry_path)
+    return _load_at(registry_path, _stamp(registry_path), prompt_id)
+
+
+@lru_cache(maxsize=32)
+def _load_at(registry_path: str, stamp: tuple[int, int], prompt_id: str) -> PromptSpec:
+    prompts = _read_registry_at(registry_path, stamp)
 
     entry = prompts.get(prompt_id)
     if entry is None:
@@ -168,8 +192,8 @@ def list_prompts(cfg: AppConfig) -> dict[str, dict]:
 
 def clear_cache() -> None:
     """Drop cached prompts. Needed when editing a prompt in a live session."""
-    _load.cache_clear()
-    _read_registry.cache_clear()
+    _load_at.cache_clear()
+    _read_registry_at.cache_clear()
 
 
 __all__ = [

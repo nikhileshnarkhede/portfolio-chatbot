@@ -171,3 +171,32 @@ def test_summarizer_max_sentences_is_configurable(cfg):
         conversation="A: hi", max_sentences=cfg.memory.summary_max_sentences
     )
     assert str(cfg.memory.summary_max_sentences) in rendered
+
+
+# ---------------------------------------------------------------- live config
+
+@pytest.mark.parametrize("experiment", [None, "my_profile"])
+def test_configured_prompts_are_registered_and_load(experiment):
+    """Every prompt a shipped config selects must exist in the registry."""
+    c = load_config(experiment)
+    for family in ("system", "summarizer", "query_expansion"):
+        assert load_prompt(c, getattr(c.prompts, family)).chars > 0
+
+
+def test_registry_change_is_seen_without_clearing_the_cache(tmp_path):
+    """REGRESSION: Streamlit Cloud swaps files under a running process.
+
+    The registry cache was keyed on the path alone, so a newly registered
+    prompt stayed "Unknown prompt id" until the app was rebooted.
+    """
+    prompt = tmp_path / "p.md"
+    prompt.write_text("Q: {question}", encoding="utf-8")
+    entry = {"path": str(prompt), "family": "system", "version": 1,
+             "input_variables": ["question"]}
+    registry = tmp_path / "registry.json"
+    registry.write_text(json.dumps({"prompts": {"system.a": entry}}), encoding="utf-8")
+    assert loader._load(str(registry), "system.a").chars > 0
+
+    registry.write_text(json.dumps({"prompts": {"system.a": entry, "system.b": entry}}),
+                        encoding="utf-8")
+    assert loader._load(str(registry), "system.b").chars > 0
