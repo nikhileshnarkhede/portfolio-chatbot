@@ -285,20 +285,38 @@ Nikhilesh built TrustGate to audit how well-calibrated a fast decision model (La
 **Skills:** Model Calibration, LLM Evaluation, Conformal / Risk-Controlled Thresholds, Intent Classification, Multilingual NLP, Python, PyTorch.
 </project>
 
-<project name="contract-driven-dev" type="Claude Code Plugin / Developer Tooling" url="https://github.com/nikhileshnarkhede/spec-driven-dev">
-### contract-driven-dev — Claude Code Plugin for Spec-Driven Development
-Nikhilesh built contract-driven-dev, an open-source Claude Code plugin for spec-driven development: independent test writers, read-only reviewers and fingerprinted evidence keep AI-written code honest against its spec.
+<project name="contract-driven-dev" type="Claude Code Plugin / Developer Tooling / Open Source" url="https://github.com/nikhileshnarkhede/spec-driven-dev">
+### Contract-Driven Dev (contract-driven-dev) — Open-Source Claude Code Plugin for Spec-Driven Development
+Nikhilesh built Contract-Driven Dev, an open-source (MIT) Claude Code plugin that builds a large project from one complete spec, one piece at a time: eleven slash commands, seven agents and four hooks split the spec into sub-specs with build contracts, and independent test writers, read-only reviewers and fingerprinted evidence keep AI-written code honest before any piece reaches main.
+- Status (December 2026): submitted to the Claude plugin directory; it passed the security scan and the publish request is waiting for Anthropic's review. It is not published in the directory yet.
 **Code:** https://github.com/nikhileshnarkhede/spec-driven-dev
-**Skills:** Claude Code, AI Agents, Developer Tooling, Spec-Driven Development, Testing.
+**Skills:** Claude Code, AI Agents, Developer Tooling, Spec-Driven Development, Testing, Open Source.
 </project>
 
-<project name="Open-Source AI Engineering Tools" type="LLM Evaluation & Agent Tooling">
-### Other Open-Source AI Engineering Work
-Nikhilesh also maintains several smaller open-source AI engineering projects:
-- LLM evaluation harness: https://github.com/nikhileshnarkhede/stop-hiring-ai-after-one-question
-- AI agent harness reference code in plain Python and LangGraph: https://github.com/nikhileshnarkhede/the-ai-harness
-- Claude skill for research paper writing: https://github.com/nikhileshnarkhede/research-paper-writing
-**Skills:** LLM Evaluation, AI Agents, LangGraph, Python, Claude Skills.
+<project name="Research Paper Writing" type="Claude Plugin / Claude Skill / Open Source" url="https://github.com/nikhileshnarkhede/research-paper-writing">
+### Research Paper Writing — Open-Source Claude Plugin for Writing Research Papers
+Nikhilesh built Research Paper Writing, an open-source (MIT) Claude plugin and skill that drafts and revises a research paper one paragraph at a time, links every claim and number to its source, applies TMLR and arXiv LaTeX rules, checks the paper the way a referee would (including a mock referee report), and drafts replies to reviewers.
+- Status (December 2026): submitted to the Claude plugin directory; it passed the security scan and the publish request is waiting for Anthropic's review. It is not published in the directory yet.
+**Code:** https://github.com/nikhileshnarkhede/research-paper-writing
+**Skills:** Claude Skills, Claude Plugins, Academic Writing, LaTeX, Peer Review, Open Source.
+</project>
+
+<project name="Git Team Workflow" type="Claude Plugin / Developer Tooling / Open Source" url="https://github.com/nikhileshnarkhede/team-flow">
+### Git Team Workflow (git-team-workflow) — Open-Source Claude Plugin for GitHub and Slack Team Workflow
+Nikhilesh built Git Team Workflow, an open-source (MIT) Claude plugin that gives teams new to Git a simple GitHub and Slack workflow: commands to set up a project, start work, share work to the dev branch, catch up on teammates' changes, and stamp an approved version on main with a pull request, version tag and release page. Claude explains each step in plain language and asks before anything reaches main.
+- Status (December 2026): submitted to the Claude plugin directory; it passed the security scan and the publish request is waiting for Anthropic's review. It is not published in the directory yet.
+**Code:** https://github.com/nikhileshnarkhede/team-flow
+**Skills:** Claude Plugins, Git, GitHub, Slack, Developer Tooling, Open Source.
+</project>
+
+<project name="Open Source Contributions" type="Open Source Contributions / All Public Work">
+### Open Source Contributions — All of Nikhilesh's Public Work in One Place
+Nikhilesh's open-source work is all public on GitHub and gathered in the Open Source section of his portfolio (https://nikhileshnarkhede.github.io/portfolio/#open-source):
+- Claude plugins (submitted to the Claude plugin directory, awaiting Anthropic review): Research Paper Writing (https://github.com/nikhileshnarkhede/research-paper-writing), Contract-Driven Dev (https://github.com/nikhileshnarkhede/spec-driven-dev), Git Team Workflow (https://github.com/nikhileshnarkhede/team-flow).
+- Research code: TrustGate (https://github.com/nikhileshnarkhede/TrustGate), SymbOptAI (https://github.com/nikhileshnarkhede/SymbOptAI), IGBT RUL PINN (https://github.com/nikhileshnarkhede/PINN_NASA_AGING_DATA).
+- AI tools: this chatbot (https://github.com/nikhileshnarkhede/portfolio-chatbot), Job Application Assistant (https://github.com/nikhileshnarkhede/job-application-assistant), Chat with YouTube Videos (https://github.com/nikhileshnarkhede/Chat_with_YouTube_Video).
+- Newsletter code: The AI Harness (https://github.com/nikhileshnarkhede/the-ai-harness), LLM eval harness (https://github.com/nikhileshnarkhede/stop-hiring-ai-after-one-question).
+**Skills:** Open Source, Claude Plugins, LLM Evaluation, AI Agents, RAG.
 </project>
 </projects>
 

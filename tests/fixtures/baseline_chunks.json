@@ -1,6 +1,6 @@
 {
-  "_note": "Snapshot of structural chunking of data/raw/resume.txt. The chunking code was verified byte-identical to the original ingest.py (61 chunks, 0 diffs). Regenerated on 2026-12-04 for a resume content update (66 chunks); the chunking code did not change. Regenerate deliberately only when chunking or the resume is meant to change.",
-  "n_chunks": 66,
+  "_note": "Snapshot of structural chunking of data/raw/resume.txt. The chunking code was verified byte-identical to the original ingest.py (61 chunks, 0 diffs). Regenerated on 2026-12-04 for a resume content update (66 chunks), and on 2026-12-05 for the open source contributions update (68 chunks); the chunking code did not change. Regenerate deliberately only when chunking or the resume is meant to change.",
+  "n_chunks": 68,
   "chunks": [
     {
       "chunk_id": "5c9f62e3f564",
@@ -243,20 +243,36 @@
       "sha1": "36be64b79e6d"
     },
     {
-      "chunk_id": "1826660283e5",
+      "chunk_id": "38669bc44d5f",
       "chunk_type": "project",
       "section": "projects",
       "part": 0,
-      "chars": 443,
-      "sha1": "d3ad944f8ccc"
+      "chars": 857,
+      "sha1": "3f586b8302ed"
     },
     {
-      "chunk_id": "60c3d10045e4",
+      "chunk_id": "1ba7134557fe",
       "chunk_type": "project",
       "section": "projects",
       "part": 0,
-      "chars": 509,
-      "sha1": "5aa1a96deba7"
+      "chars": 783,
+      "sha1": "9a18a9752e53"
+    },
+    {
+      "chunk_id": "76956494c262",
+      "chunk_type": "project",
+      "section": "projects",
+      "part": 0,
+      "chars": 848,
+      "sha1": "f55d676029f8"
+    },
+    {
+      "chunk_id": "7d76d3755b7c",
+      "chunk_type": "project",
+      "section": "projects",
+      "part": 0,
+      "chars": 1294,
+      "sha1": "89f4fa950924"
     },
     {
       "chunk_id": "bf45c91abbb6",
