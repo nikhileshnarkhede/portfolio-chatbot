@@ -1,6 +1,6 @@
 {
-  "_note": "Snapshot of structural chunking of data/raw/resume.txt. The chunking code was verified byte-identical to the original ingest.py (61 chunks, 0 diffs). Regenerated on 2026-12-04 for a resume content update (66 chunks), and on 2026-12-05 for the open source contributions update (68 chunks); the chunking code did not change. Regenerate deliberately only when chunking or the resume is meant to change.",
-  "n_chunks": 68,
+  "_note": "Snapshot of structural chunking of data/raw/resume.txt. The chunking code was verified byte-identical to the original ingest.py (61 chunks, 0 diffs). Regenerated on 2026-12-04 for a resume content update (66 chunks), and on 2026-12-05 for the open source contributions update (68 chunks), and on 2026-12-15 for the Claude plugins going live in the plugin directory (69 chunks); the chunking code did not change. Regenerate deliberately only when chunking or the resume is meant to change.",
+  "n_chunks": 69,
   "chunks": [
     {
       "chunk_id": "5c9f62e3f564",
@@ -247,32 +247,40 @@
       "chunk_type": "project",
       "section": "projects",
       "part": 0,
-      "chars": 857,
-      "sha1": "3f586b8302ed"
+      "chars": 942,
+      "sha1": "46929e567b1e"
     },
     {
       "chunk_id": "1ba7134557fe",
       "chunk_type": "project",
       "section": "projects",
       "part": 0,
-      "chars": 783,
-      "sha1": "9a18a9752e53"
+      "chars": 868,
+      "sha1": "98e1a40b320c"
     },
     {
       "chunk_id": "76956494c262",
       "chunk_type": "project",
       "section": "projects",
       "part": 0,
-      "chars": 848,
-      "sha1": "f55d676029f8"
+      "chars": 933,
+      "sha1": "1dcd1f7123a7"
     },
     {
       "chunk_id": "7d76d3755b7c",
       "chunk_type": "project",
       "section": "projects",
       "part": 0,
-      "chars": 1294,
-      "sha1": "89f4fa950924"
+      "chars": 1164,
+      "sha1": "9e4245dea015"
+    },
+    {
+      "chunk_id": "da01e630642f",
+      "chunk_type": "project",
+      "section": "projects",
+      "part": 1,
+      "chars": 592,
+      "sha1": "f550073ee807"
     },
     {
       "chunk_id": "bf45c91abbb6",
