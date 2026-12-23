@@ -28,7 +28,13 @@ STYLES = Path(__file__).resolve().parents[1] / "styles.css"
 
 
 @st.cache_data(show_spinner=False)
-def _css(_mtime_ns: int) -> str:
+def _css(mtime_ns: int) -> str:
+    """The stylesheet, read again whenever the file changes.
+
+    `mtime_ns` is only a cache key. It must not start with an underscore:
+    Streamlit leaves such arguments out of the key, and a deploy would go on
+    serving the previous styles until the app is rebooted.
+    """
     return STYLES.read_text(encoding="utf-8")
 
 

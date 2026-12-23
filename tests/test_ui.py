@@ -164,6 +164,18 @@ def test_every_suggested_question_reaches_its_topic(cfg, runnable_config):
     assert landed == EXPECTED_ROUTES
 
 
+def test_a_changed_stylesheet_is_served_without_a_reboot(monkeypatch, tmp_path):
+    """REGRESSION: the cache key was ignored, so a deploy kept the old styles."""
+    from ui.components import header
+
+    sheet = tmp_path / "styles.css"
+    monkeypatch.setattr(header, "STYLES", sheet)
+    sheet.write_text("old", encoding="utf-8")
+    assert header._css(1) == "old"
+    sheet.write_text("new", encoding="utf-8")
+    assert header._css(2) == "new"
+
+
 def test_line_break_tags_do_not_show_as_text():
     from ui.components.chat import readable
 
