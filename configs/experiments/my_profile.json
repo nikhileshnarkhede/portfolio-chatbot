@@ -28,9 +28,10 @@
   "ui": {
     "page_title": "Chat with YOUR NAME",
     "page_icon": "💬",
-    "heading": "Chat with YOUR NAME",
+    "heading": "Interview my AI clone",
     "tagline": "YOUR HEADLINE, e.g. Data Scientist & ML Engineer",
-    "caption": "Ask me about my skills, projects, and experience.",
+    "greeting": "Hi, I'm YOUR NAME's AI clone. I answer in first person, from the real resume. If something isn't in there I'll say so, and you can email the real me.",
+    "caption": "Ask my AI clone a question",
     "_avatar_note": "Any image URL. Your GitHub profile picture works: https://github.com/YOUR_GITHUB_USERNAME.png",
     "assistant_avatar": "https://github.com/YOUR_GITHUB_USERNAME.png",
     "portfolio_url": "https://github.com/YOUR_GITHUB_USERNAME",
@@ -39,13 +40,29 @@
     "failure_reply": "I ran into a problem answering that one. Please try again, or reach me directly at you@example.com.",
     "contact": {
       "name": "YOUR FULL NAME",
-      "_meta_note": "Lines shown under your name on the contact card. Keep your email LAST: the footer shows the last line as the contact email.",
-      "meta": ["YOUR CITY, COUNTRY", "you@example.com"],
+      "_facts_note": "What recruiters ask first. Always visible beside the chat. Use [] to show none.",
+      "facts": [
+        {"label": "Now", "value": "YOUR CURRENT ROLE"},
+        {"label": "Open to", "value": "YOUR TARGET ROLES"},
+        {"label": "Based in", "value": "YOUR CITY, COUNTRY"}
+      ],
+      "_meta_note": "Contact lines such as a phone number. Keep your email LAST: the email buttons use the last line.",
+      "meta": ["you@example.com"],
       "links": [
         {"label": "LinkedIn", "url": "https://www.linkedin.com/in/YOUR-LINKEDIN"},
         {"label": "GitHub", "url": "https://github.com/YOUR_GITHUB_USERNAME"}
       ]
-    }
+    },
+    "_questions_note": "Buttons on the first screen. With follow_ups empty, answers suggest the ones not asked yet.",
+    "quick_actions": [
+      {"group": "About me", "label": "Tell me about yourself", "question": "Tell me about yourself."},
+      {"group": "About me", "label": "What are you looking for next?", "question": "What are you looking for next?"},
+      {"group": "Experience", "label": "Walk me through your work experience", "question": "Walk me through your work experience."},
+      {"group": "Experience", "label": "What are your strongest technical skills?", "question": "What are your strongest technical skills?"},
+      {"group": "Projects and study", "label": "Which projects have you built?", "question": "Which projects have you built?"},
+      {"group": "Projects and study", "label": "What did you study?", "question": "What did you study for your degree?"}
+    ],
+    "follow_ups": []
   },
 
   "run": {

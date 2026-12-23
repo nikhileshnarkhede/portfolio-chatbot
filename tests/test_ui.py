@@ -101,10 +101,78 @@ def test_a_question_produces_a_sanitized_answer(app):
     assert ALLOWED in reply
 
 
-def test_starter_buttons_disappear_once_a_question_is_asked(app):
+def test_follow_ups_replace_the_starters_once_a_question_is_asked(app, cfg):
     app.run()
     app.chat_input[0].set_value("Tell me about your projects").run()
-    assert [b.label for b in app.button] == []
+
+    projects = next(r for r in cfg.ui.follow_ups if "projects" in r.after)
+    assert [b.label for b in app.button] == projects.questions
+    assert not app.title, "the opening belongs to the first screen only"
+
+
+def test_a_suggested_question_is_asked_on_the_first_click(app):
+    app.run()
+    app.button[0].click().run()
+    assert len(app.chat_message) == 2
+    app.button[0].click().run()
+    assert len(app.chat_message) == 4
+
+
+def test_follow_ups_skip_what_was_already_asked(cfg):
+    from ui.components.chat import FOLLOW_UPS_SHOWN, follow_up_questions
+
+    first = follow_up_questions(cfg, "projects", [])
+    then = follow_up_questions(cfg, "projects", [first[0].upper()])
+    assert first[0] not in then
+    assert len(then) == FOLLOW_UPS_SHOWN, "topped up from the starters"
+
+
+def test_follow_ups_fall_back_to_starters_without_rules(cfg):
+    from ui.components.chat import follow_up_questions
+
+    bare = cfg.model_copy(update={"ui": cfg.ui.model_copy(update={"follow_ups": []})})
+    assert follow_up_questions(bare, "skills", []) == [
+        a.question for a in cfg.ui.quick_actions][:3]
+
+
+#: Where each suggested question has to land to find its evidence. Routing is by
+#: keyword, first match wins, so a harmless rewording can send one to the wrong
+#: part of the resume: "open source tools" goes to skills.
+EXPECTED_ROUTES = {
+    "Tell me about yourself.": None,
+    "What are you looking for next?": None,
+    "What is your current role, and what came before it?": "current_role",
+    "What are your strongest technical skills?": "skills",
+    "Which projects have you built with LLMs?": "projects",
+    "What did your arXiv paper on calibration find?": "research",
+    "What did you do in your internships?": "experience",
+    "What would people who recommend you say about you?": "recommendations",
+    "Which open source projects have you published?": "projects",
+    "How did you build this chatbot?": "projects",
+    "Which certifications do you hold in generative AI?": "certifications",
+    "How did your research improve 3D printing?": "research",
+}
+
+
+def test_every_suggested_question_reaches_its_topic(cfg, runnable_config):
+    from portfolio_chatbot.nodes.route import route
+
+    suggested = {a.question for a in cfg.ui.quick_actions}
+    suggested |= {q for rule in cfg.ui.follow_ups for q in rule.questions}
+    landed = {q: route({"question": q}, runnable_config)["route"]["rule_name"]
+              for q in suggested}
+    assert landed == EXPECTED_ROUTES
+
+
+def test_person_details_are_escaped_and_carry_the_email(cfg):
+    from ui.components.header import _details
+
+    fact = cfg.ui.contact.facts[0].model_copy(update={"value": "<b>R&D</b>"})
+    contact = cfg.ui.contact.model_copy(update={"facts": [fact]})
+    ui = cfg.ui.model_copy(update={"contact": contact})
+    markup = _details(cfg.model_copy(update={"ui": ui}))
+    assert "&lt;b&gt;R&amp;D&lt;/b&gt;" in markup
+    assert f"mailto:{contact.email}" in markup
 
 
 def test_missing_api_key_shows_a_message_not_a_crash(cfg, fake_index, no_secrets):

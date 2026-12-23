@@ -348,15 +348,39 @@ class ContactLink(_Base):
     url: str
 
 
+class ContactFact(_Base):
+    label: str
+    value: str
+
+
 class ContactConfig(_Base):
     name: str
+    #: Contact lines, shown as written. The email comes LAST.
     meta: list[str]
     links: list[ContactLink]
+    #: What a recruiter screens for, readable without asking the clone.
+    facts: list[ContactFact] = Field(default_factory=list)
+
+    @property
+    def email(self) -> str | None:
+        """The last `meta` line, when it is an email address."""
+        last = self.meta[-1].strip() if self.meta else ""
+        return last if "@" in last and " " not in last else None
 
 
 class QuickAction(_Base):
     label: str
     question: str
+    #: Heading this question sits under on the first screen. Questions with the
+    #: same group are drawn together, in the order they are listed.
+    group: str = ""
+
+
+class FollowUp(_Base):
+    """Questions offered under an answer, chosen by the topic it was routed to."""
+    #: Names from `retrieval.routing.routes`. Empty means "any other topic".
+    after: list[str] = Field(default_factory=list)
+    questions: list[str]
 
 
 class UIConfig(_Base):
@@ -376,6 +400,10 @@ class UIConfig(_Base):
     failure_reply: str
     contact: ContactConfig
     quick_actions: list[QuickAction]
+    #: The clone's opening line, under the heading. Empty shows none.
+    greeting: str = ""
+    #: Empty falls back to the starter questions that were not asked yet.
+    follow_ups: list[FollowUp] = Field(default_factory=list)
 
 
 class JudgeConfig(_Base):

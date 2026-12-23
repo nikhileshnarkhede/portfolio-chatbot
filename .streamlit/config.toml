@@ -13,6 +13,10 @@
 # you want inside the chat FAB. `?embed=true&embed_options=dark_theme` keeps the
 # dark palette if the viewer's system theme is light.
 
+[client]
+# No developer menu over the page; visitors only need the conversation.
+toolbarMode = "minimal"
+
 [browser]
 gatherUsageStats = false
 

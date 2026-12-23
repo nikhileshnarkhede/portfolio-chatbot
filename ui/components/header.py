@@ -1,17 +1,23 @@
 """
-header.py - the chrome: nav strip, avatar, title, contact card, footer.
+header.py - everything around the conversation.
 
-Pure presentation. Every string and URL comes from `config.ui`, so the contact
-details and links are editable without touching Python - the same rule the rest
-of the project follows.
+The page has two sides. The light one is the person: who they are, the facts a
+recruiter screens for, and how to reach them. It stays put while the
+conversation moves, so none of that has to be asked for or scrolled back to.
+The dark one is the clone.
 
-The markup is the original app.py's, unchanged. Streamlit sandboxes <script>,
-so the portfolio site's effects (the rotating conic border-beam on the avatar,
-the aurora glow) are pure CSS in `ui/styles.css`.
+On a wide screen the person is a panel on the left. Below that width, and
+inside the portfolio's chat window, it folds into one bar at the top. Both are
+drawn on every run and `ui/styles.css` shows the one that fits, because the
+script never learns how wide the browser is.
+
+Every string and URL comes from `config.ui`, so the details are editable
+without touching Python.
 """
 
 from __future__ import annotations
 
+from html import escape
 from pathlib import Path
 
 import streamlit as st
@@ -22,79 +28,63 @@ STYLES = Path(__file__).resolve().parents[1] / "styles.css"
 
 
 @st.cache_data(show_spinner=False)
-def _css() -> str:
+def _css(_mtime_ns: int) -> str:
     return STYLES.read_text(encoding="utf-8")
 
 
 def inject_styles() -> None:
-    st.markdown(f"<style>{_css()}</style>", unsafe_allow_html=True)
+    st.markdown(f"<style>{_css(STYLES.stat().st_mtime_ns)}</style>", unsafe_allow_html=True)
 
 
-def nav(cfg: AppConfig) -> None:
-    st.markdown(f"""
-<div class="chat-nav">
-    <a class="chat-nav-word" href="{cfg.ui.portfolio_url}" target="_blank">{cfg.ui.contact.name}</a>
-    <a class="chat-nav-back" href="{cfg.ui.portfolio_url}" target="_blank">&larr; Back to Portfolio</a>
-</div>
-<div class="chat-hero-avatar-wrap">
-    <div class="chat-hero-avatar">
-        <img src="{cfg.ui.assistant_avatar}" alt="">
-    </div>
-</div>
-""", unsafe_allow_html=True)
+def _details(cfg: AppConfig) -> str:
+    """Facts, contact and links: the same block in the panel and in the bar."""
+    contact = cfg.ui.contact
+
+    facts = "".join(f"<div><dt>{escape(f.label)}</dt><dd>{escape(f.value)}</dd></div>"
+                    for f in contact.facts)
+    lines = contact.meta[:-1] if contact.email else contact.meta
+    email = (f'<a class="person-email" href="mailto:{escape(contact.email)}">'
+             f"Email {escape(contact.name.split()[0])}</a>" if contact.email else "")
+    address = f"<span>{escape(contact.email)}</span>" if contact.email else ""
+    meta = "".join(f"<span>{escape(line)}</span>" for line in lines)
+    links = "".join(f'<a href="{escape(link.url)}" target="_blank" rel="noopener">'
+                    f"{escape(link.label)}</a>" for link in contact.links)
+
+    # Contact comes first: a laptop window is often too short for the whole
+    # panel, and the way to reach the person must not be the part that is cut.
+    return (f'{email}<div class="person-meta">{address}{meta}</div>'
+            f'<div class="person-links">{links}</div>'
+            f'<dl class="person-facts">{facts}</dl>')
 
 
-def hero(cfg: AppConfig) -> None:
-    st.title(cfg.ui.heading)
-    st.markdown(f'<p class="hero-tagline">{cfg.ui.tagline}</p>', unsafe_allow_html=True)
+def person(cfg: AppConfig) -> None:
+    """The real person, as a side panel and as a bar for narrow screens."""
+    name = escape(cfg.ui.contact.name)
+    details = _details(cfg)
+    embedded = " is-embedded" if st.context.is_embedded else ""
 
-    links = "\n".join(
-        f'        <a href="{link.url}" target="_blank">{link.label}</a>'
-        for link in cfg.ui.contact.links
+    st.markdown(
+        f'<aside class="person-panel" aria-label="About {name}">'
+        f'<p class="person-name">{name}</p>'
+        f'<p class="person-role">{escape(cfg.ui.tagline)}</p>'
+        f"{details}</aside>"
+        f'<details class="person-bar{embedded}"><summary>'
+        f'<span class="person-bar-name">{name}</span>'
+        f'<span class="person-bar-label">Facts and contact</span></summary>'
+        f'<div class="person-bar-body">{details}</div></details>',
+        unsafe_allow_html=True,
     )
-    meta = "\n".join(f'    <p class="contact-meta">{line}</p>' for line in cfg.ui.contact.meta)
-
-    st.markdown(f"""
-<div class="contact-card">
-    <h2>{cfg.ui.contact.name}</h2>
-{meta}
-    <div class="contact-links">
-{links}
-    </div>
-</div>
-<hr>
-""", unsafe_allow_html=True)
-    st.markdown(f'<p class="caption-text">{cfg.ui.caption}</p>', unsafe_allow_html=True)
 
 
-def about(cfg: AppConfig) -> None:
-    models = ", ".join(m.split("/")[-1] for m in cfg.llm.model_chain)
-    with st.expander("About this chatbot", expanded=False):
-        st.info(f"""
-Powered by Groq, with automatic fallback across {len(cfg.llm.model_chain)} free-tier
-models ({models}) when one hits its rate limit.
-
-Built as a LangGraph pipeline: query expansion, type-aware retrieval, generation,
-and a hard URL allowlist that strips any link not present in the source resume.
-
-Conversation memory is summarized past {cfg.memory.summarize_after_n_messages}
-messages to stay inside the token budget.
-
-Questions? Email {cfg.ui.contact.meta[-1] if cfg.ui.contact.meta else ''}
-""")
+def opening(cfg: AppConfig) -> None:
+    """The clone introduces itself and says what it is before anything else."""
+    with st.container(key="opening"):
+        st.markdown(f'<img class="clone-face" src="{escape(cfg.ui.assistant_avatar)}" alt="">',
+                    unsafe_allow_html=True)
+        st.title(cfg.ui.heading, anchor=False)
+        if cfg.ui.greeting:
+            st.markdown(f'<p class="clone-greeting">{escape(cfg.ui.greeting)}</p>',
+                        unsafe_allow_html=True)
 
 
-def footer(cfg: AppConfig) -> None:
-    links = " &middot;\n    ".join(
-        f'<a href="{link.url}" target="_blank">{link.label}</a>'
-        for link in cfg.ui.contact.links
-    )
-    st.markdown(f"""
-<div class="chat-footer">
-    &copy; 2026 {cfg.ui.contact.name} &middot;
-    {links}
-</div>
-""", unsafe_allow_html=True)
-
-
-__all__ = ["inject_styles", "nav", "hero", "about", "footer"]
+__all__ = ["inject_styles", "person", "opening"]

@@ -163,7 +163,8 @@ def _build_index(fingerprint: str, _cfg) -> bool:
 def main() -> None:
     base = load_config(_secret("EXPERIMENT"))
 
-    st.set_page_config(page_title=base.ui.page_title, page_icon=base.ui.page_icon)
+    st.set_page_config(page_title=base.ui.page_title, page_icon=base.ui.page_icon,
+                       layout="centered")
     header.inject_styles()
 
     chat.init_state()
@@ -176,38 +177,48 @@ def main() -> None:
             chat.reset(uuid.uuid4().hex[:12])
             st.rerun()
 
-    header.nav(cfg)
-    header.hero(cfg)
-    header.about(cfg)
+    header.person(cfg)
 
     has_key = _load_secrets()
 
     if not cfg.index_path.exists() and not _build_index(cfg.index_fingerprint, cfg):
-        header.footer(cfg)
         return
 
-    # Read the question BEFORE drawing the starter buttons, so they disappear
-    # on the same rerun that answers the first question rather than lingering
-    # above the reply until the next interaction. `st.chat_input` is pinned to
+    # Read the question BEFORE drawing the first screen, so it disappears on the
+    # same rerun that answers the first question rather than lingering above
+    # the reply until the next interaction. `st.chat_input` is pinned to
     # the bottom of the page by Streamlit regardless of call order.
     question = chat.take_question(cfg)
-    if not question:
-        chat.quick_actions(cfg)
 
-    chat.render_history(cfg)
+    # Three fixed slots. Streamlit leaves the previous run's elements on the
+    # page until this run ends, so without them the old suggestions would hang
+    # under the answer for as long as it takes to write.
+    first_screen = st.empty()
+    conversation = st.container()
+    suggestions = st.empty()
+
+    if not question and not st.session_state.transcript:
+        with first_screen.container():
+            header.opening(cfg)
+            chat.quick_actions(cfg)
+
+    with conversation:
+        chat.render_history(cfg)
 
     if question:
-        if not has_key:
-            _missing_key_notice()
-        else:
-            chat.answer(cfg, question, st.session_state.thread_id)
+        with conversation:
+            if not has_key:
+                _missing_key_notice()
+            else:
+                chat.answer(cfg, question, st.session_state.thread_id)
+
+    with suggestions.container():
+        chat.next_steps(cfg)
 
     if st.session_state.get("show_debug", cfg.ui.show_debug):
         st.divider()
         st.subheader("Last turn")
         debug_panel.render(cfg, st.session_state.last_state)
-
-    header.footer(cfg)
 
 
 if __name__ == "__main__":

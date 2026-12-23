@@ -18,7 +18,9 @@ pipeline duplicated inside the render loop.
 
 from __future__ import annotations
 
+import html
 import time
+from urllib.parse import quote, urlencode
 
 import streamlit as st
 
@@ -26,6 +28,7 @@ from portfolio_chatbot.config import AppConfig
 from portfolio_chatbot.graph import run_turn
 
 CURSOR = "▌"
+FOLLOW_UPS_SHOWN = 3
 
 
 def init_state() -> None:
@@ -47,8 +50,8 @@ def _queue_question(question: str) -> None:
     st.session_state.pending_question = question
 
 
-def quick_actions(cfg: AppConfig) -> None:
-    """Starter buttons, shown only on an empty conversation.
+def _question_button(label: str, question: str, key: str) -> None:
+    """A button that asks `question`.
 
     The click is recorded with `on_click`, which Streamlit runs BEFORE the
     script reruns. Setting `pending_question` from the button's return value
@@ -56,13 +59,62 @@ def quick_actions(cfg: AppConfig) -> None:
     the question was only picked up on the next interaction - every button
     needed two clicks.
     """
-    if st.session_state.transcript:
+    st.button(label, key=key, width="stretch",
+              on_click=_queue_question, args=(question,))
+
+
+def quick_actions(cfg: AppConfig) -> None:
+    """Starter questions, grouped in the order an interview usually runs."""
+    groups: dict[str, list] = {}
+    for action in cfg.ui.quick_actions:
+        groups.setdefault(action.group, []).append(action)
+
+    for g, (name, actions) in enumerate(groups.items()):
+        with st.container(key=f"starters_{g}"):
+            if name:
+                st.markdown(f'<h2 class="starter-group">{html.escape(name)}</h2>',
+                            unsafe_allow_html=True)
+            for i, action in enumerate(actions):
+                _question_button(action.label, action.question, f"starter_{g}_{i}")
+
+
+def follow_up_questions(cfg: AppConfig, route: str | None, asked: list[str]) -> list[str]:
+    """What to offer next: this topic's follow-ups, then unused starters.
+
+    Pure config lookup on the route the graph already chose. It never calls the
+    model, so suggestions cost no tokens and cannot promise an answer that the
+    resume does not hold.
+    """
+    rules = cfg.ui.follow_ups
+    match = (next((r for r in rules if route and route in r.after), None)
+             or next((r for r in rules if not r.after), None))
+    pool = (match.questions if match else []) + [a.question for a in cfg.ui.quick_actions]
+    seen = {q.strip().lower() for q in asked}
+    fresh = [q for q in dict.fromkeys(pool) if q.strip().lower() not in seen]
+    return fresh[:FOLLOW_UPS_SHOWN]
+
+
+def next_steps(cfg: AppConfig) -> None:
+    """Under the latest answer: where to go next, or the real person."""
+    transcript = st.session_state.transcript
+    if not transcript or transcript[-1]["role"] != "assistant":
         return
-    actions = cfg.ui.quick_actions
-    for col, action in zip(st.columns(len(actions)), actions):
-        with col:
-            st.button(action.label, use_container_width=True, help=action.question,
-                      on_click=_queue_question, args=(action.question,))
+
+    asked = [m["content"] for m in transcript if m["role"] == "user"]
+    route = ((st.session_state.last_state or {}).get("route") or {}).get("rule_name")
+
+    with st.container(key="next_steps"):
+        for i, question in enumerate(follow_up_questions(cfg, route, asked)):
+            _question_button(question, question, f"next_{len(asked)}_{i}")
+        if cfg.ui.contact.email:
+            query = urlencode({
+                "subject": "A question from your AI clone",
+                "body": f'I asked your AI clone: "{asked[-1]}"\n\n',
+            }, quote_via=quote)
+            href = html.escape(f"mailto:{cfg.ui.contact.email}?{query}")
+            st.markdown(f'<p class="ask-person">Want it from the real me? '
+                        f'<a href="{href}">Email this question</a></p>',
+                        unsafe_allow_html=True)
 
 
 def render_history(cfg: AppConfig) -> None:
@@ -73,8 +125,8 @@ def render_history(cfg: AppConfig) -> None:
 
 
 def take_question(cfg: AppConfig) -> str | None:
-    """Whatever the user asked this rerun: typed input or a quick-action click."""
-    typed = st.chat_input("Ask something about my background...")
+    """Whatever the user asked this rerun: typed input or a suggested question."""
+    typed = st.chat_input(cfg.ui.caption)
     if typed:
         return typed
     pending = st.session_state.pending_question
@@ -94,7 +146,7 @@ def answer(cfg: AppConfig, question: str, thread_id: str) -> None:
         buffer: list[str] = []
         delay = cfg.ui.stream_delay
 
-        status.markdown("_Thinking..._")
+        status.markdown('<p class="clone-thinking">Checking my resume</p>', unsafe_allow_html=True)
 
         def on_chunk(piece: str) -> None:
             # Clear the status on the FIRST token, not when the turn finishes.
@@ -197,4 +249,5 @@ def _field_rating(cfg: AppConfig, question: str, final) -> None:
                        "they never gate a release.")
 
 
-__all__ = ["init_state", "reset", "quick_actions", "render_history", "take_question", "answer"]
+__all__ = ["init_state", "reset", "quick_actions", "follow_up_questions", "next_steps",
+           "render_history", "take_question", "answer"]

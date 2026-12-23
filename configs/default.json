@@ -303,11 +303,12 @@
   },
 
   "ui": {
-    "page_title": "Chat with Nikhilesh",
+    "page_title": "Nikhilesh Narkhede's AI clone",
     "page_icon": "N",
-    "heading": "Chat with Nikhilesh",
+    "heading": "Interview my AI clone",
     "tagline": "Data Science Researcher & ML/DL Engineer",
-    "caption": "Ask me about my skills, projects, research, and experience.",
+    "greeting": "Hi, I'm Nikhilesh's AI clone. I answer in first person, from the real resume, projects and papers. If something isn't in there I'll say so, and you can email the real me.",
+    "caption": "Ask my AI clone a question",
     "assistant_avatar": "https://nikhileshnarkhede.github.io/portfolio/Image/chatbot-icon.jpeg",
     "portfolio_url": "https://nikhileshnarkhede.github.io/portfolio/",
     "_stream_delay_note": "Seconds slept per streamed chunk, to pace the typewriter effect. Groq streams token-by-token, so this is a PER-TOKEN cost: multiply by the answer length to get the delay you are adding. A typical answer here is 200-350 tokens, so 0.012 spends about 2.5-4s typing it out, 0.025 spends 5-9s, and 0.0 dumps the whole answer as fast as it arrives. Tune it against the length you actually get, not against how it feels on a one-line reply.",
@@ -318,18 +319,35 @@
     "failure_reply": "I ran into a problem answering that one. Please try again, or reach me directly at narkhede.nikhilesh@gmail.com.",
     "contact": {
       "name": "Nikhilesh Narkhede",
-      "meta": ["US Work Authorized | +1 508-509-3697", "narkhede.nikhilesh@gmail.com"],
+      "facts": [
+        {"label": "Now", "value": "Machine Learning Engineer at Choir Corp"},
+        {"label": "Open to", "value": "ML engineer, AI engineer and applied ML research roles, on-site, hybrid or remote"},
+        {"label": "Based in", "value": "San Jose, California"},
+        {"label": "Work status", "value": "US work authorized"},
+        {"label": "Degree", "value": "M.S. Data Science, GPA 4.0, May 2026"}
+      ],
+      "meta": ["+1 508-509-3697", "narkhede.nikhilesh@gmail.com"],
       "links": [
         {"label": "LinkedIn", "url": "https://www.linkedin.com/in/nikhileshnarkhede"},
         {"label": "GitHub", "url": "https://github.com/nikhileshnarkhede"},
         {"label": "Portfolio", "url": "https://nikhileshnarkhede.github.io/portfolio/"}
       ]
     },
+    "_questions_note": "Suggested questions are routed by keyword like typed ones, so wording matters: 'open source tools' lands on skills, 'open source projects' on projects. tests/test_ui.py checks where each one goes.",
     "quick_actions": [
-      {"label": "Skills", "question": "What are all your technical skills?"},
-      {"label": "Projects", "question": "Tell me about all the projects you have built."},
-      {"label": "Research", "question": "Tell me about your research work."},
-      {"label": "Experience", "question": "Walk me through your work experience."}
+      {"group": "About me", "label": "Tell me about yourself", "question": "Tell me about yourself."},
+      {"group": "About me", "label": "What are you looking for next?", "question": "What are you looking for next?"},
+      {"group": "Experience", "label": "What is your current role, and what came before it?", "question": "What is your current role, and what came before it?"},
+      {"group": "Experience", "label": "What are your strongest technical skills?", "question": "What are your strongest technical skills?"},
+      {"group": "Projects and papers", "label": "Which projects have you built with LLMs?", "question": "Which projects have you built with LLMs?"},
+      {"group": "Projects and papers", "label": "What did your arXiv paper on calibration find?", "question": "What did your arXiv paper on calibration find?"}
+    ],
+    "follow_ups": [
+      {"after": ["current_role", "experience"], "questions": ["What did you do in your internships?", "What would people who recommend you say about you?", "Which open source projects have you published?"]},
+      {"after": ["skills", "certifications"], "questions": ["Which projects have you built with LLMs?", "How did you build this chatbot?", "Which certifications do you hold in generative AI?"]},
+      {"after": ["projects"], "questions": ["How did you build this chatbot?", "Which open source projects have you published?", "What did your arXiv paper on calibration find?"]},
+      {"after": ["research", "education", "presentations", "newsletter"], "questions": ["How did your research improve 3D printing?", "What did your arXiv paper on calibration find?", "Which projects have you built with LLMs?"]},
+      {"after": [], "questions": ["What is your current role, and what came before it?", "Which projects have you built with LLMs?", "What would people who recommend you say about you?"]}
     ]
   },
 

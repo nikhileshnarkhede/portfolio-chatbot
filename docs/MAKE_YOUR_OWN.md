@@ -59,10 +59,11 @@ and replace every value that says `YOUR...`:
 |---|---|
 | `assistant_label` | Your first name |
 | `url_allowlist.urls` | Every link the bot is allowed to show. Copy them exactly as they appear in your resume. Any other link the AI writes is removed, so the bot can never invent a fake URL. |
-| `ui.heading`, `ui.page_title` | For example `Chat with Alex` |
+| `ui.page_title`, `ui.greeting` | Your name in the browser tab and in the clone's opening line |
 | `ui.tagline` | Your headline |
 | `ui.assistant_avatar` | Any image URL. `https://github.com/<your-username>.png` is your GitHub photo. |
-| `ui.contact` | The name, lines and links shown on the contact card. Keep your email as the last line. |
+| `ui.contact` | The panel beside the chat: your name, `facts` (what recruiters ask first), contact lines and links. Keep your email as the last line of `meta`. |
+| `ui.quick_actions` | The questions offered on the first screen, grouped by `group`. Two per group fits best. |
 | `ui.rate_limited_reply`, `ui.failure_reply` | What the bot says if the API is busy or fails. Put your own email in both. |
 
 This is the only settings file you need. Everything else uses the defaults in
