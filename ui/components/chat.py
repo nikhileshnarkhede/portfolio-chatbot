@@ -19,6 +19,7 @@ pipeline duplicated inside the render loop.
 from __future__ import annotations
 
 import html
+import re
 import time
 from urllib.parse import quote, urlencode
 
@@ -29,6 +30,7 @@ from portfolio_chatbot.graph import run_turn
 
 CURSOR = "▌"
 FOLLOW_UPS_SHOWN = 3
+_LINE_BREAK_TAG = re.compile(r"\s*<br\s*/?>\s*", re.IGNORECASE)
 
 
 def init_state() -> None:
@@ -117,11 +119,22 @@ def next_steps(cfg: AppConfig) -> None:
                         unsafe_allow_html=True)
 
 
+def readable(answer: str) -> str:
+    """The answer as drawn on the page.
+
+    Models put `<br>` inside table cells. Raw HTML is escaped here, as it has
+    to be for model output, so the tag would show as text. Display only: the
+    transcript and the logged run keep what the model wrote.
+    """
+    return _LINE_BREAK_TAG.sub(" ", answer)
+
+
 def render_history(cfg: AppConfig) -> None:
     for message in st.session_state.transcript:
         avatar = cfg.ui.assistant_avatar if message["role"] == "assistant" else None
         with st.chat_message(message["role"], avatar=avatar):
-            st.markdown(message["content"])
+            st.markdown(readable(message["content"]) if message["role"] == "assistant"
+                        else message["content"])
 
 
 def take_question(cfg: AppConfig) -> str | None:
@@ -158,7 +171,7 @@ def answer(cfg: AppConfig, question: str, thread_id: str) -> None:
             if not buffer:
                 status.empty()
             buffer.append(piece)
-            placeholder.markdown("".join(buffer) + CURSOR)
+            placeholder.markdown(readable("".join(buffer)) + CURSOR)
             if delay:
                 time.sleep(delay)
 
@@ -168,7 +181,7 @@ def answer(cfg: AppConfig, question: str, thread_id: str) -> None:
         # Render the SANITIZED answer, not the streamed buffer. The buffer is
         # raw model output; the guard runs after generation, so a forged link
         # can be visible mid-stream and must not survive the final paint.
-        placeholder.markdown(final["answer"])
+        placeholder.markdown(readable(final["answer"]))
 
         if final.get("error"):
             _failure_notice(final)
@@ -250,4 +263,4 @@ def _field_rating(cfg: AppConfig, question: str, final) -> None:
 
 
 __all__ = ["init_state", "reset", "quick_actions", "follow_up_questions", "next_steps",
-           "render_history", "take_question", "answer"]
+           "readable", "render_history", "take_question", "answer"]

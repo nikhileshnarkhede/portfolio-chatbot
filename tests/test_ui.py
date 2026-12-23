@@ -164,6 +164,12 @@ def test_every_suggested_question_reaches_its_topic(cfg, runnable_config):
     assert landed == EXPECTED_ROUTES
 
 
+def test_line_break_tags_do_not_show_as_text():
+    from ui.components.chat import readable
+
+    assert readable("| Code <br> Page<BR/>Demo |") == "| Code Page Demo |"
+
+
 def test_person_details_are_escaped_and_carry_the_email(cfg):
     from ui.components.header import _details
 

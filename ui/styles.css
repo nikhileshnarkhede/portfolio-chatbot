@@ -126,7 +126,12 @@ header[data-testid="stHeader"] > * { pointer-events: auto; }
 [data-testid="stChatMessage"] img[alt] { border-radius: 50%; background: #fff; }
 .stApp [data-testid="stChatMessageContent"] :is(p, li) { font-size: 1.0625rem; line-height: 1.5; letter-spacing: -0.012em; }
 .stApp [data-testid="stChatMessageContent"] :is(h1, h2, h3, h4) { padding: 0.5rem 0 0.25rem; font-size: 1.1875rem; line-height: 1.3; }
-.stApp [data-testid="stChatMessageContent"] a { color: var(--link-dark); }
+.stApp [data-testid="stChatMessageContent"] a { color: var(--link-dark); overflow-wrap: anywhere; }
+
+/* a wide table scrolls on its own instead of pushing the page sideways */
+.stApp [data-testid="stChatMessageContent"] { min-width: 0; }
+.stApp [data-testid="stChatMessageContent"] table { display: block; width: 100%; max-width: 100%; overflow-x: auto; }
+.stApp [data-testid="stChatMessageContent"] :is(th, td) { min-width: 8.5rem; padding: 0.6rem 0.9rem 0.6rem 0; font-family: var(--font); font-size: 0.9375rem; line-height: 1.45; text-align: left; vertical-align: top; border-width: 0 0 1px; border-color: var(--dark-line); }
 
 /* the visitor's question sits right, like their side of any chat */
 [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) { justify-content: flex-end; margin-top: 1rem; }
