@@ -384,7 +384,7 @@
 
     "_question_report_note": "Emails you the questions visitors asked, every day at send_at, also when there were none. Needs SMTP_USER and SMTP_PASSWORD in secrets. The app sleeps after 12 idle hours on Streamlit Cloud, so something has to visit it, such as a scheduled GitHub Action.",
     "question_report": {
-      "send_at": "12:25",
+      "send_at": "21:00",
       "timezone": "America/Los_Angeles",
       "notice": "Questions asked here are saved and sent to me, so I can improve the answers."
     },
