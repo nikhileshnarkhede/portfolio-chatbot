@@ -100,12 +100,14 @@ function book_(request) {
     if (booked.length >= MAX_BOOKINGS_PER_DAY) return { error: 'limit' };
     if (freeTimes_().indexOf(start) === -1) return { error: 'taken' };
 
-    // Invited only once the call has its Google Meet link. Without one there is no call.
-    const made = Calendar.Events.insert({
+    // The guest is on the event from the start. Google often refuses a second change to
+    // an event it has just made.
+    const made = patiently_(() => Calendar.Events.insert({
       summary: TITLE + ' and ' + name,
       description: 'Booked through the portfolio chatbot.',
       start: { dateTime: new Date(start * 1000).toISOString() },
       end: { dateTime: new Date(start * 1000 + MINUTES * 60000).toISOString() },
+      attendees: [{ email: email, displayName: name }],
       guestsCanInviteOthers: false,
       conferenceData: {
         createRequest: {
@@ -113,20 +115,11 @@ function book_(request) {
           conferenceSolutionKey: { type: 'hangoutsMeet' },
         },
       },
-    }, 'primary', { sendUpdates: 'none', conferenceDataVersion: 1 });
-    let meet = '';
-    try {
-      meet = meetLink_(made);
-      if (meet) {
-        Calendar.Events.patch({ attendees: [{ email: email, displayName: name }] },
-          'primary', made.id, { sendUpdates: 'all' });
-      }
-    } catch (problem) {
-      Calendar.Events.remove('primary', made.id, { sendUpdates: 'all' });
-      throw problem;
-    }
+    }, 'primary', { sendUpdates: 'all', conferenceDataVersion: 1 }));
+    const meet = meetLink_(made);
     if (!meet) {
-      Calendar.Events.remove('primary', made.id, { sendUpdates: 'none' });
+      // Google Meet only, so without a link there is no call. Google tells the guest.
+      patiently_(() => Calendar.Events.remove('primary', made.id, { sendUpdates: 'all' }));
       return { error: 'meet' };
     }
     store.setProperty('TODAY', JSON.stringify({ day: day, booked: booked.concat(email) }));
@@ -140,9 +133,21 @@ function book_(request) {
 function meetLink_(event) {
   for (let i = 0; i < 5 && !event.hangoutLink; i++) {
     Utilities.sleep(1500);
-    event = Calendar.Events.get('primary', event.id);
+    event = patiently_(() => Calendar.Events.get('primary', event.id));
   }
   return event.hangoutLink || '';
+}
+
+/** Tries again when Google says "Rate Limit Exceeded". Nothing was changed then. */
+function patiently_(ask) {
+  for (let wait = 1000; ; wait *= 2) {
+    try {
+      return ask();
+    } catch (problem) {
+      if (wait > 4000 || !/rate limit/i.test(String(problem))) throw problem;
+      Utilities.sleep(wait);
+    }
+  }
 }
 
 /** Questions are kept as properties named Q and an id, beside KEY and TODAY. */
