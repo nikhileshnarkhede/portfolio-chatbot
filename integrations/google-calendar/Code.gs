@@ -100,12 +100,12 @@ function book_(request) {
     if (booked.length >= MAX_BOOKINGS_PER_DAY) return { error: 'limit' };
     if (freeTimes_().indexOf(start) === -1) return { error: 'taken' };
 
-    Calendar.Events.insert({
+    // Invited only once the call has its Google Meet link. Without one there is no call.
+    const made = Calendar.Events.insert({
       summary: TITLE + ' and ' + name,
       description: 'Booked through the portfolio chatbot.',
       start: { dateTime: new Date(start * 1000).toISOString() },
       end: { dateTime: new Date(start * 1000 + MINUTES * 60000).toISOString() },
-      attendees: [{ email: email, displayName: name }],
       guestsCanInviteOthers: false,
       conferenceData: {
         createRequest: {
@@ -113,12 +113,36 @@ function book_(request) {
           conferenceSolutionKey: { type: 'hangoutsMeet' },
         },
       },
-    }, 'primary', { sendUpdates: 'all', conferenceDataVersion: 1 });
+    }, 'primary', { sendUpdates: 'none', conferenceDataVersion: 1 });
+    let meet = '';
+    try {
+      meet = meetLink_(made);
+      if (meet) {
+        Calendar.Events.patch({ attendees: [{ email: email, displayName: name }] },
+          'primary', made.id, { sendUpdates: 'all' });
+      }
+    } catch (problem) {
+      Calendar.Events.remove('primary', made.id, { sendUpdates: 'all' });
+      throw problem;
+    }
+    if (!meet) {
+      Calendar.Events.remove('primary', made.id, { sendUpdates: 'none' });
+      return { error: 'meet' };
+    }
     store.setProperty('TODAY', JSON.stringify({ day: day, booked: booked.concat(email) }));
-    return { booked: start };
+    return { booked: start, meet: meet };
   } finally {
     lock.releaseLock();
   }
+}
+
+/** Google makes the link right away or a few seconds later. Empty if it doesn't. */
+function meetLink_(event) {
+  for (let i = 0; i < 5 && !event.hangoutLink; i++) {
+    Utilities.sleep(1500);
+    event = Calendar.Events.get('primary', event.id);
+  }
+  return event.hangoutLink || '';
 }
 
 /** Questions are kept as properties named Q and an id, beside KEY and TODAY. */

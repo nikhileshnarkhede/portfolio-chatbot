@@ -216,6 +216,10 @@ as `url`.
 Yes, in Google Calendar, for free. A small script in your own Google account
 checks when you're free and adds the call. The chatbot never sees your events.
 
+Before booking, the bot emails the visitor a 6-digit code to type back, so set up
+`SMTP_USER` and `SMTP_PASSWORD` as above first. Every call is on Google Meet:
+the guest is invited only once Google has made the link.
+
 1. Go to [script.google.com](https://script.google.com) and make a new project.
    In Project Settings, turn on **Show "appsscript.json" manifest file**.
 2. Replace both files with the ones in `integrations/google-calendar/`. Set your
@@ -232,8 +236,8 @@ checks when you're free and adds the call. The chatbot never sees your events.
 
 Keep the key private: anyone with both values can see your free times, book
 calls and read questions not emailed yet. To change it, delete `KEY` under
-Script Properties and run `setup` again. Without these secrets the bot gives
-your booking link instead.
+Script Properties and run `setup` again. Without these secrets, or without
+the email account, the bot gives your booking link instead.
 
 **Can I see what visitors ask?**
 Yes, by email. Set up `SMTP_USER` and `SMTP_PASSWORD` as above, then replace

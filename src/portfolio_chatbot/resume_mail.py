@@ -20,6 +20,7 @@ import re
 import smtplib
 import ssl
 import threading
+from collections import Counter
 from collections.abc import Callable
 from datetime import date, datetime, timezone
 from email.message import EmailMessage
@@ -116,12 +117,13 @@ def send(message: EmailMessage, host: str, port: int, user: str, password: str) 
 class SendLimiter:
     """Counts today's sends (UTC) for the whole app. Safe across threads."""
 
-    def __init__(self, per_day: int, today: Callable[[], date] | None = None) -> None:
-        self._per_day = per_day
+    def __init__(self, per_day: int, today: Callable[[], date] | None = None,
+                 per_address: int = 1) -> None:
+        self._per_day, self._per_address = per_day, per_address
         self._today = today or (lambda: datetime.now(timezone.utc).date())
         self._lock = threading.Lock()
         self._day: date | None = None
-        self._sent: set[str] = set()
+        self._sent: Counter[str] = Counter()
 
     @staticmethod
     def _mailbox(address: str) -> str:
@@ -133,17 +135,17 @@ class SendLimiter:
         """Take a slot BEFORE sending, so two tabs cannot both pass the check."""
         with self._lock:
             if self._day != self._today():
-                self._day, self._sent = self._today(), set()
-            if self._mailbox(address) in self._sent:
+                self._day, self._sent = self._today(), Counter()
+            if self._sent[self._mailbox(address)] >= self._per_address:
                 raise LimitReached("address")
-            if len(self._sent) >= self._per_day:
+            if self._sent.total() >= self._per_day:
                 raise LimitReached("day")
-            self._sent.add(self._mailbox(address))
+            self._sent[self._mailbox(address)] += 1
 
     def release(self, address: str) -> None:
         """Give the slot back after a send that failed."""
         with self._lock:
-            self._sent.discard(self._mailbox(address))
+            self._sent -= Counter([self._mailbox(address)])
 
 
 __all__ = ["BadAddress", "LimitReached", "SMTP_PASSWORD_ENV", "SMTP_USER_ENV", "SendLimiter",

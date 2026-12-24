@@ -1,20 +1,23 @@
 """
 booking.py - book a call with the real person, inside the conversation.
 
-The clone asks for a time, checks the calendar, asks who is calling, repeats it
-all and books on a yes. These turns are answered here and never reach the graph,
+The clone asks for a time, checks the calendar, asks who is calling and emails
+them a code. Typing the code back books the call, always on Google Meet. An
+address proven once in a visit needs only a yes. These turns are answered here and never reach the graph,
 so a name or address is not sent to the model provider, `runs/` or the question
 report.
 
-Without a connected calendar, or when it can't be reached, the clone gives the
+Without a connected calendar and a sending account, or when it can't be reached, the clone gives the
 link of the booking page instead. Without that link there is nothing to show.
 """
 
 from __future__ import annotations
 
+import hmac
 import logging
 import os
 import re
+import secrets
 import time
 from datetime import datetime
 from html import escape
@@ -31,17 +34,28 @@ KIND = "booking"
 FRESH_SECONDS = 60
 OPTIONS_SHOWN = 6
 MAX_PER_VISIT = 2
-YES, CHANGE = "Yes, book it", "Pick another time"
+YES, CHANGE, RESEND = "Yes, book it", "Pick another time", "Send a new code"
+
+#: Code emails share Gmail's daily limit with the resume, and must not be a way
+#: to fill a stranger's inbox.
+CODE_MINUTES = 10
+CODE_TRIES = 5
+CODES_PER_VISIT = 4
+CODES_PER_ADDRESS = 3
+CODES_PER_DAY = 40
+MEET_ONLY = "My calls are on Google Meet only."
 
 log = logging.getLogger(__name__)
 
 _MEETING = r"(?:call|meeting|interview|chat|time|slot|appointment)"
 _BETWEEN = (r"(?:(?:a|an|the|your|some|me|us|in|for|quick|short|brief|intro|introductory|phone|"
-            r"video|zoom|teams|screening|technical|first|\d+|min|mins|minute|minutes)[\s-]+)*")
+            r"video|zoom|teams|skype|webex|whatsapp|facetime|google|meet|screening|technical|first|\d+|min|mins|minute|minutes)[\s-]+)*")
 _REQUEST = re.compile(
     rf"\b(?:book|schedule|arrange|set\s+up)\s+{_BETWEEN}{_MEETING}\b"
     r"(?!\s+(?:app|bot|system|tool|assistant|series|center|centre|scheduler)\b)"
     rf"|\b(?:hop|jump|get)\s+on\s+{_BETWEEN}call\b"
+    rf"|\b(?:can|could|shall)\s+we\s+(?:do|have)\s+{_BETWEEN}(?:call|meeting|interview)\b"
+    r"|\b(?:can|could|will|would)\s+you\s+(?:call|phone|ring)\s+me\b"
     rf"|\bavailable\s+for\s+{_BETWEEN}{_MEETING}\b"
     r"|\bwhen\s+are\s+you\s+(?:free|available)\s+(?:to\s+(?:talk|chat|meet)|for\s)",
     re.IGNORECASE)
@@ -57,6 +71,17 @@ _YES = re.compile(r"^\W*(?:yes|yep|yeah|sure|ok|okay|correct|confirm(?:ed)?|perf
 _STOP = re.compile(r"^\W*(?:no\s+thanks?|never\s*mind|cancel|stop|forget it)\b", re.IGNORECASE)
 _NO = re.compile(r"^\W*(?:no|nope|change|pick another|another time|different time)\b", re.IGNORECASE)
 
+#: Any other way to talk. Asked for in the middle of booking, it must not reach
+#: the model, which could agree to it.
+_OTHER_WAY = re.compile(
+    r"\b(?:zoom|skype|webex|whats\s?app|face\s?time|in[\s-]person|(?:call|phone|ring)\s+me"
+    r"|(?:a|by|on|over|use|using|via|microsoft|ms)\s+(?:quick\s+|short\s+)?"
+    r"(?:the\s+)?(?:teams|phone|slack|discord|telegram))\b", re.IGNORECASE)
+_CODE = re.compile(r"(?<!\d)\d{3}[\s-]?\d{3}(?!\d)")
+_NEW_CODE = re.compile(
+    r"\b(?:new|another|the|my|a|any)\s+code\b|\bre-?send\b|\bsend\s+(?:it\s+)?again\b"
+    r"|\b(?:didn.?t|did\s+not|haven.?t|not)\s+(?:get|got|receive|received|arrive)",
+    re.IGNORECASE)
 _NAMES = re.compile(r"\bname(?:'s| is)\b", re.IGNORECASE)
 
 
@@ -71,9 +96,28 @@ def available(cfg: AppConfig) -> bool:
     return bool(cfg.ui.booking and cfg.ui.booking.url)
 
 
-def _connected() -> bool:
+def _connected(cfg: AppConfig) -> bool:
+    """A calendar to book in, and an account to email the code from."""
     return bool(os.environ.get(call_booking.SCRIPT_URL_ENV)
-                and os.environ.get(call_booking.SCRIPT_KEY_ENV))
+                and os.environ.get(call_booking.SCRIPT_KEY_ENV)
+                and _mail_settings(cfg) and report.can_send(cfg))
+
+
+def _mail_settings(cfg: AppConfig):
+    return cfg.ui.question_report or cfg.ui.resume_email
+
+
+def _send(cfg: AppConfig, message) -> None:
+    settings = _mail_settings(cfg)
+    resume_mail.send(message, settings.smtp_host, settings.smtp_port,
+                     os.environ[resume_mail.SMTP_USER_ENV].strip(),
+                     os.environ[resume_mail.SMTP_PASSWORD_ENV])
+
+
+@st.cache_resource(show_spinner=False)
+def _code_limiter() -> resume_mail.SendLimiter:
+    """One counter for every visitor, kept until the app restarts."""
+    return resume_mail.SendLimiter(CODES_PER_DAY, per_address=CODES_PER_ADDRESS)
 
 
 def link(cfg: AppConfig, css_class: str) -> str:
@@ -97,12 +141,14 @@ def in_progress() -> bool:
 
 def forget() -> None:
     st.session_state.booking = None
+    st.session_state.booking_code = None
 
 
 def caption() -> str | None:
     """What the message box asks for right now."""
     return {"time": "Type a day and time, like Friday at 3 PM",
             "who": "Type your name and email address",
+            "code": "Type the 6-digit code from the email",
             "confirm": "Type yes, or another time"}.get(_state().get("stage"))
 
 
@@ -118,6 +164,10 @@ def handles(cfg: AppConfig, text: str) -> bool:
     if is_request(text) or (in_progress() and _STOP.search(text)):
         return True
     stage = _state().get("stage")
+    if stage and _OTHER_WAY.search(text):
+        return True
+    if stage == "code" and (_CODE.search(text) or _NEW_CODE.search(text)):
+        return True
     if stage is None or text.rstrip().endswith("?") and not _wish(text):
         return False
     if stage == "time" and "@" in text:
@@ -125,7 +175,8 @@ def handles(cfg: AppConfig, text: str) -> bool:
     if stage == "who":
         address = resume_mail.find_address(text)
         return ("@" in text or bool(call_booking.find_name(text, address)) or bool(_wish(text)))
-    if stage == "confirm" and ("@" in text or _NAMES.search(text) or _YES.search(text) or _NO.search(text)):
+    if stage in ("confirm", "code") and (
+            "@" in text or any(p.search(text) for p in (_NAMES, _YES, _NO))):
         return True
     return bool(_wish(text))
 
@@ -153,7 +204,7 @@ def reply(cfg: AppConfig, text: str) -> None:
         st.markdown(text)
     with st.chat_message("assistant", avatar=cfg.ui.assistant_avatar):
         status = st.empty()
-        if _connected():
+        if _connected(cfg):
             status.markdown('<p class="clone-thinking">Checking my calendar</p>',
                             unsafe_allow_html=True)
         answer = _answer(cfg, text)
@@ -166,7 +217,13 @@ def _link_line(cfg: AppConfig) -> str:
 
 
 def _answer(cfg: AppConfig, text: str) -> str:
-    if not _connected():
+    answer = _step(cfg, text)
+    other = _OTHER_WAY.search(text) and "@" not in text and not answer.startswith("Booked")
+    return f"{MEET_ONLY} {answer}" if other else answer
+
+
+def _step(cfg: AppConfig, text: str) -> str:
+    if not _connected(cfg):
         return f"{cfg.ui.booking.reply}\n\n{_link_line(cfg)}"
     if in_progress() and _STOP.search(text):
         forget()
@@ -177,15 +234,31 @@ def _answer(cfg: AppConfig, text: str) -> str:
 
     state, wish = _state(), _wish(text)
     try:
+        if state.get("stage") == "code" and "@" not in text:
+            if typed := _CODE.search(text):
+                return _check_code(cfg, typed.group(0), state)
+            if _NEW_CODE.search(text):
+                return _ask_who_or_confirm(cfg, new_code=True)
+            if _YES.search(text) and not wish:
+                return _ask_who_or_confirm(cfg)
+        if state.get("start") and _OTHER_WAY.search(text) and "@" not in text and not wish:
+            return _ask_who_or_confirm(cfg)
         if state.get("stage") == "confirm" and _YES.search(text) and not wish:
             return _book(cfg, state)
         about_them = "@" in text or _NAMES.search(text) or state.get("stage") == "who"
         if about_them and ("@" in text or not wish) and state and not (wish and wish.day):
-            return _who(text, state)
+            return _who(cfg, text, state)
         if "@" in text:
-            _who(text, state)
+            _who(cfg, text, state)
             state = _state()
         return _when(cfg, wish, state)
+    except resume_mail.BadAddress:
+        st.session_state.booking = {**_state(), "stage": "who", "email": None, "options": []}
+        return "The mail server didn't accept that address. Could you check it and type it again?"
+    except resume_mail.LimitReached:
+        forget()
+        return ("I can't email more codes right now. You can pick a time on my calendar page."
+                f"\n\n{_link_line(cfg)}")
     except call_booking.BookingRefused as refused:
         return _refused(cfg, refused.reason, state)
     except Exception as exc:
@@ -216,7 +289,7 @@ def _when(cfg: AppConfig, wish: call_booking.Wish, state: dict, fresh: bool = Fa
     keep = {"zone": zone, "name": state.get("name"), "email": state.get("email")}
     if start:
         st.session_state.booking = {**keep, "stage": "who", "start": start}
-        return _ask_who_or_confirm()
+        return _ask_who_or_confirm(cfg)
 
     shown = [call_booking.say(s) for s in near]
     st.session_state.booking = {**keep, "stage": "time", "options": shown}
@@ -241,7 +314,7 @@ def _when_line(start: datetime) -> str:
     return line
 
 
-def _who(text: str, state: dict) -> str:
+def _who(cfg: AppConfig, text: str, state: dict) -> str:
     address = resume_mail.find_address(text)
     if "@" in text and not address:
         return ("I need one complete email address, like name@company.com. "
@@ -253,10 +326,11 @@ def _who(text: str, state: dict) -> str:
                                 "email": address or state.get("email")}
     if not state.get("start"):
         return "Thanks, I've noted that. Which day and time suits you?"
-    return _ask_who_or_confirm()
+    return _ask_who_or_confirm(cfg)
 
 
-def _ask_who_or_confirm() -> str:
+def _ask_who_or_confirm(cfg: AppConfig, new_code: bool = False) -> str:
+    """Ask for whatever is still missing: the name, the address, its code or a yes."""
     state = _state()
     line = _when_line(state["start"])
     if not state.get("name") and not state.get("email"):
@@ -266,22 +340,68 @@ def _ask_who_or_confirm() -> str:
         return f"Thanks, {state['name']}. What email address should the invitation go to?"
     if not state.get("name"):
         return "Thanks. And what's your name?"
-    st.session_state.booking = {**state, "stage": "confirm", "options": [YES, CHANGE]}
-    return (f"Shall I book this?\n\n**{line}**\n\n"
-            f"{state['name']}, {state['email']}")
+    details = f"**{line}**, on Google Meet\n\n{state['name']}, {state['email']}"
+    if state["email"] in st.session_state.get("proven", ()):
+        st.session_state.booking = {**state, "stage": "confirm", "options": [YES, CHANGE]}
+        return f"Shall I book this?\n\n{details}"
+
+    sent = st.session_state.get("booking_code")
+    if new_code or not sent or sent["email"] != state["email"] or _expired(sent):
+        _email_code(cfg, state["email"])
+    st.session_state.booking = {**state, "stage": "code", "options": [RESEND, CHANGE]}
+    return (f"{details}\n\nI emailed a 6-digit code to {state['email']}. Type it here and the "
+            "call is booked. If you don't see it, please check spam.")
+
+
+def _expired(sent: dict) -> bool:
+    return time.monotonic() - sent["at"] > CODE_MINUTES * 60
+
+
+def _email_code(cfg: AppConfig, email: str) -> None:
+    count = st.session_state.get("codes_sent", 0)
+    if count >= CODES_PER_VISIT:
+        raise resume_mail.LimitReached("visit")
+    _code_limiter().reserve(email)
+    code, contact = f"{secrets.randbelow(10**6):06}", cfg.ui.contact
+    try:
+        _send(cfg, call_booking.code_message(
+            code, CODE_MINUTES, contact.name, os.environ[resume_mail.SMTP_USER_ENV].strip(),
+            contact.email, email))
+    except Exception:
+        _code_limiter().release(email)
+        raise
+    st.session_state.codes_sent = count + 1
+    st.session_state.booking_code = {"email": email, "code": code, "at": time.monotonic(),
+                                     "tries": 0}
+
+
+def _check_code(cfg: AppConfig, typed: str, state: dict) -> str:
+    sent = st.session_state.get("booking_code")
+    if not sent or sent["email"] != state["email"] or _expired(sent):
+        return f"That code has expired. Choose \"{RESEND}\" and I'll email another one."
+    if sent["tries"] >= CODE_TRIES:
+        return (f"That's too many tries with this code. Choose \"{RESEND}\" and I'll email "
+                "another one.")
+    sent["tries"] += 1
+    if not hmac.compare_digest(re.sub(r"\D", "", typed), sent["code"]):
+        return "That isn't the code I sent. Could you check the newest email and type it again?"
+    st.session_state.booking_code = None
+    st.session_state.proven = {*st.session_state.get("proven", ()), state["email"]}
+    return _book(cfg, state)
 
 
 def _book(cfg: AppConfig, state: dict) -> str:
     start, name, email = state["start"], state["name"], state["email"]
     line = _when_line(start)
-    call_booking.book(os.environ[call_booking.SCRIPT_URL_ENV].strip(),
-                      os.environ[call_booking.SCRIPT_KEY_ENV].strip(), start, name, email)
+    meet = call_booking.book(os.environ[call_booking.SCRIPT_URL_ENV].strip(),
+                             os.environ[call_booking.SCRIPT_KEY_ENV].strip(), start, name, email)
     st.session_state.calls_booked = st.session_state.get("calls_booked", 0) + 1
-    _tell_owner(cfg, name, email, start.astimezone(_openings().timezone))
+    _tell_owner(cfg, name, email, start.astimezone(_openings().timezone), meet)
     st.session_state.openings = None
     forget()
-    return (f"Booked: **{line}**.\n\nGoogle is sending the invitation with the Meet link to "
-            f"{email}. If you don't see it in a few minutes, please check spam.")
+    where = f"\n\nGoogle Meet: [{meet.removeprefix('https://')}]({meet})" if meet else ""
+    return (f"Booked: **{line}**.{where}\n\nGoogle is sending the invitation with the Meet link "
+            f"to {email}. If you don't see it in a few minutes, please check spam.")
 
 
 def _refused(cfg: AppConfig, reason: str, state: dict) -> str:
@@ -296,22 +416,20 @@ def _refused(cfg: AppConfig, reason: str, state: dict) -> str:
     if reason == "address":
         return ("That address already booked a call today, so please check its inbox for the "
                 f"invitation. For another one, use my calendar page.\n\n{_link_line(cfg)}")
+    if reason == "meet":
+        return ("Google didn't give me a Meet link just now, so nothing is booked. Please try again "
+                f"in a few minutes, or pick a time here.\n\n{_link_line(cfg)}")
     return f"I can't book more calls in the chat today. Please pick a time here.\n\n{_link_line(cfg)}"
 
 
-def _tell_owner(cfg: AppConfig, name: str, email: str, start: datetime) -> None:
+def _tell_owner(cfg: AppConfig, name: str, email: str, start: datetime, meet: str) -> None:
     """Best effort: the call is already in the calendar."""
-    settings = cfg.ui.question_report or cfg.ui.resume_email
-    if not (settings and report.can_send(cfg)):
-        return
     user = os.environ[resume_mail.SMTP_USER_ENV].strip()
     try:
-        resume_mail.send(call_booking.owner_notice(name, email, start, user, cfg.ui.contact.email),
-                         settings.smtp_host, settings.smtp_port, user,
-                         os.environ[resume_mail.SMTP_PASSWORD_ENV])
+        _send(cfg, call_booking.owner_notice(name, email, start, meet, user, cfg.ui.contact.email))
     except Exception as exc:
         log.error("Booking notice failed: %s", type(exc).__name__)
 
 
-__all__ = ["CHANGE", "KIND", "YES", "available", "caption", "forget", "handles", "in_progress",
+__all__ = ["CHANGE", "KIND", "RESEND", "YES", "available", "caption", "forget", "handles", "in_progress",
            "is_request", "link", "options", "reply"]

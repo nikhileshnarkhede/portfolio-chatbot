@@ -21,6 +21,7 @@ from portfolio_chatbot.config import PROJECT_ROOT
 from ui.components import booking
 
 PACIFIC, EASTERN = ZoneInfo("America/Los_Angeles"), ZoneInfo("America/New_York")
+MEET = "https://meet.google.com/abc-defg-hij"
 NOW = datetime(2026, 12, 24, 11, 0, tzinfo=PACIFIC)   # a Thursday
 
 
@@ -131,12 +132,24 @@ def test_the_script_books_once_and_invites_the_guest():
     slot = datetime(2026, 12, 25, 15, 0, tzinfo=PACIFIC)
     result = _script([_book(slot, name="Jane <b>http://x.co</b>"), _book(slot, "b@acme.com"),
                       _book(slot + timedelta(hours=1))])
-    assert result["answers"] == [{"booked": slot.timestamp()}, {"error": "taken"},
+    assert result["answers"] == [{"booked": slot.timestamp(), "meet": MEET}, {"error": "taken"},
                                  {"error": "address"}]
-    (made,) = result["inserted"]
-    assert made["event"]["attendees"][0]["email"] == "jane@acme.com"
-    assert not set("<>/:") & set(made["event"]["summary"])
-    assert made["options"] == {"sendUpdates": "all", "conferenceDataVersion": 1}
+    (made,) = result["live"].values()
+    assert made["attendees"][0]["email"] == "jane@acme.com"
+    assert made["invited"] == {"sendUpdates": "all"}
+    assert made["conferenceData"]["createRequest"]["conferenceSolutionKey"]["type"] == "hangoutsMeet"
+    assert not set("<>/:") & set(made["summary"])
+
+
+def test_nobody_is_invited_before_there_is_a_meet_link():
+    slot = datetime(2026, 12, 25, 15, 0, tzinfo=PACIFIC)
+    late = _script([_book(slot)], meetAfter=2)
+    assert late["answers"][0]["meet"] == MEET and late["live"]["e0"]["linkFirst"]
+    never = _script([_book(slot)], noMeet=True)
+    assert never["answers"] == [{"error": "meet"}] and never["live"] == {}
+    assert "TODAY" not in never["store"], "the visitor can try again"
+    broken = _script([_book(slot)], patchFails=True)
+    assert broken["answers"] == [{"error": "failed"}] and broken["live"] == {}
 
 
 def test_the_script_refuses_strangers_bad_times_and_floods():
@@ -170,14 +183,15 @@ def calls(cfg, fake_index, monkeypatch):
     slots = [first + timedelta(days=d, hours=h) for d in range(1, 9) for h in range(12)]
     booked, mails = [], []
     monkeypatch.setattr(cb, "openings", lambda *_a: _free(*slots))
-    monkeypatch.setattr(cb, "book", lambda _u, _k, *what: booked.append(what))
+    monkeypatch.setattr(cb, "book", lambda _u, _k, *what: booked.append(what) or MEET)
     monkeypatch.setattr(resume_mail, "send", lambda message, *_a: mails.append(message))
 
     def no_model(*_a, **_k):
         raise AssertionError("a name or address must never reach the graph")
 
     monkeypatch.setattr("ui.components.chat.run_turn", no_model)
-    monkeypatch.setattr("ui.components.report.start", lambda _cfg: None)   # it would call the script
+    for name in ("start", "record"):   # they would call the script
+        monkeypatch.setattr(f"ui.components.report.{name}", lambda *_a: None)
     app = AppTest.from_file(str(PROJECT_ROOT / "ui" / "app.py"), default_timeout=120)
     yield app.run(), booked, mails, slots
     st.cache_resource.clear()
@@ -188,46 +202,67 @@ def _say(app, text):
     return _last(app)
 
 
+def _code(mails):
+    """The code in the newest email."""
+    return mails[-1]["Subject"].split()[0]
+
+
 def _last(app):
     assert not app.exception, [str(e.value) for e in app.exception]
     return " ".join(str(m.value) for m in app.chat_message[-1].markdown)
 
 
 @pytest.mark.ui
-def test_a_time_in_the_chat_is_booked_after_a_yes(calls):
+def test_a_call_is_booked_with_the_code_from_the_email(calls):
     app, booked, mails, slots = calls
     said = cb.say(slots[6])
     assert "name and email" in _say(app, f"Can we book a call {said}?")
     answer = _say(app, "Jane Doe jane@acme.com")
-    assert said in answer and "Jane Doe, jane@acme.com" in answer
-    assert not booked, "nothing is booked before the visitor confirms"
-    next(b for b in app.button if b.label == booking.YES).click().run()
-    assert "Booked" in _last(app)
+    assert said in answer and "Jane Doe, jane@acme.com" in answer and "Google Meet" in answer
+    (mail,) = mails
+    assert mail["To"] == "jane@acme.com" and "Jane" not in mail.as_string(), "nothing they typed"
+    assert _code(mails) not in answer
+    assert "6-digit code" in _say(app, "yes") and len(mails) == 1
+    assert not booked, "a yes is no proof"
+    assert "Booked" in _say(app, _code(mails)) and MEET in _last(app)
     assert booked == [(slots[6], "Jane Doe", "jane@acme.com")]
-    assert "Jane Doe" in mails[0].get_content() and said in mails[0]["Subject"]
-    assert booking.YES not in [b.label for b in app.button]
+    notice = mails[-1]
+    assert "Jane Doe" in notice.get_content() and said in notice["Subject"]
+    assert MEET in notice.get_content()
+    assert not {booking.RESEND, booking.CHANGE} & {b.label for b in app.button}
+
+    # The address is proven, so a second call in this visit needs only a yes.
+    _say(app, f"Book a call {cb.say(slots[8])}, jane@acme.com")
+    assert "Shall I book" in _say(app, "Jane") and len(mails) == 2
+    next(b for b in app.button if b.label == booking.YES).click().run()
+    assert len(booked) == 2
 
 
 @pytest.mark.ui
 def test_free_times_are_buttons_and_the_steps_can_be_changed(calls):
-    app, booked, _, slots = calls
+    app, booked, mails, slots = calls
     assert "What day and time" in _say(app, "Can we book a call?")
     app.button[0].click().run()
     assert "name and email" in _last(app)
     assert "complete email" in _say(app, "jane@acme")
     assert "what's your name" in _say(app, "jane@acme.com")
-    assert "Shall I book" in _say(app, "Jane")
-    assert "b@acme.com" in _say(app, "use b@acme.com instead")
+    assert not mails
+    _say(app, "Jane")
+    first = _code(mails)
+    assert "b@acme.com" in _say(app, "use b@acme.com instead") and mails[-1]["To"] == "b@acme.com"
     assert "Janet, b@acme.com" in _say(app, "my name is Janet")
+    if first != _code(mails):
+        assert "isn't the code" in _say(app, first), "a code proves only its own address"
     next(b for b in app.button if b.label == booking.CHANGE).click().run()
-    assert "Shall I book" in _say(app, cb.say(slots[20]))
-    _say(app, "yes")
+    assert "6-digit code" in _say(app, cb.say(slots[20]))
+    assert len(mails) == 2, "a new time or name needs no new code"
+    _say(app, _code(mails))
     assert booked == [(slots[20], "Janet", "b@acme.com")]
 
 
 @pytest.mark.ui
 def test_details_can_come_before_or_with_the_time(calls):
-    app, booked, _, slots = calls
+    app, booked, mails, slots = calls
     _say(app, "Can we book a call?")
     assert "Which day and time" in _say(app, "Jane Doe, jane@acme.com")
     assert app.button, "the free times stay on offer"
@@ -236,24 +271,88 @@ def test_details_can_come_before_or_with_the_time(calls):
     said = f"Book a call {cb.say(slots[7])}, b@acme.com"
     assert "what's your name" in _say(app, said)
     _say(app, "Bo Li")
-    _say(app, "yes")
+    code = _code(mails)
+    _say(app, f"it's {code[:3]} {code[3:]}")
     assert booked == [(slots[7], "Bo Li", "b@acme.com")]
+
+
+def _wrong(code):
+    return f"{(int(code) + 1) % 10**6:06}"
+
+
+@pytest.mark.ui
+def test_a_code_stops_working_after_a_while_or_too_many_tries(calls, monkeypatch):
+    app, booked, mails, slots = calls
+    _say(app, f"Book a call {cb.say(slots[7])}, b@acme.com")
+    _say(app, "Bo Li")
+    for _ in range(booking.CODE_TRIES):
+        assert "isn't the code" in _say(app, _wrong(_code(mails)))
+    assert "too many tries" in _say(app, _code(mails))
+    next(b for b in app.button if b.label == booking.RESEND).click().run()
+    monkeypatch.setattr(booking, "CODE_MINUTES", -1)
+    assert "expired" in _say(app, _code(mails))
+    monkeypatch.setattr(booking, "CODE_MINUTES", 10)
+    assert "6-digit" in _say(app, "I didn't get it?") and len(mails) == booking.CODES_PER_ADDRESS
+    assert "can't email more codes" in _say(app, "send a new code")
+    assert not booked and len(mails) == booking.CODES_PER_ADDRESS
+
+
+@pytest.mark.ui
+def test_an_address_the_mail_server_refuses_is_asked_again(calls, monkeypatch):
+    app, booked, mails, slots = calls
+
+    def refuse(*_a):
+        raise resume_mail.BadAddress("b@acme.com")
+
+    _say(app, f"Book a call {cb.say(slots[7])}")
+    with monkeypatch.context() as down:
+        down.setattr(resume_mail, "send", refuse)
+        assert "didn't accept that address" in _say(app, "Bo Li b@acme.com")
+    assert "Bo Li, c@acme.com" in _say(app, "c@acme.com")
+    _say(app, _code(mails))
+    assert booked == [(slots[7], "Bo Li", "c@acme.com")]
+
+
+@pytest.mark.ui
+def test_only_google_meet_is_offered(calls, monkeypatch):
+    app, booked, mails, slots = calls
+    assert _say(app, "Can we do a Zoom call?").startswith(booking.MEET_ONLY)
+    assert _say(app, f"by phone, {cb.say(slots[2])}").startswith(booking.MEET_ONLY)
+    answer = _say(app, "Jane jane@acme.com")
+    assert "Google Meet" in answer
+    assert _say(app, "can we use Zoom instead?").startswith(booking.MEET_ONLY)
+    assert len(mails) == 1 and not booked
+
+    def no_link(*_a):
+        raise cb.BookingRefused("meet")
+
+    monkeypatch.setattr(cb, "book", no_link)
+    assert "nothing is booked" in _say(app, _code(mails))
+
+
+@pytest.mark.ui
+def test_without_a_mail_account_the_link_is_given(calls, cfg, monkeypatch):
+    app, booked, *_ = calls
+    monkeypatch.delenv("SMTP_PASSWORD")
+    assert cfg.ui.booking.url in _say(app, "Can we book a call?") and not booked
 
 
 @pytest.mark.ui
 def test_a_time_that_is_gone_offers_others(calls, monkeypatch):
-    app, _, mails, slots = calls
+    app, booked, mails, slots = calls
     late = slots[0].replace(hour=23)
     assert "I can't do" in _say(app, f"book a call {cb.say(late)}")
 
     def taken(*_a):
         raise cb.BookingRefused("taken")
 
-    monkeypatch.setattr(cb, "book", taken)
     _say(app, cb.say(slots[0]))
     _say(app, "Jane jane@acme.com")
-    assert "just took that time" in _say(app, "yes")
-    assert app.button and not mails
+    with monkeypatch.context() as gone:
+        gone.setattr(cb, "book", taken)
+        assert "just took that time" in _say(app, _code(mails))
+    assert app.button and not booked
+    assert "Shall I book" in _say(app, cb.say(slots[3])), "the address is proven already"
 
 
 @pytest.mark.ui

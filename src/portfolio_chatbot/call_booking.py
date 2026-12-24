@@ -19,17 +19,19 @@ import urllib.request
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, tzinfo
 from email.message import EmailMessage
+from email.utils import formataddr
 from zoneinfo import ZoneInfo
 
 SCRIPT_URL_ENV = "BOOKING_SCRIPT_URL"
 SCRIPT_KEY_ENV = "BOOKING_SCRIPT_KEY"
 SCRIPT_URL_PREFIX = "https://script.google.com/"
-TIMEOUT_SECONDS = 30
+TIMEOUT_SECONDS = 45
+MEET_PREFIX = "https://meet.google.com/"
 MAX_NAME = 60
 
 
 class BookingRefused(Exception):
-    """The script said no. `reason` is "taken", "address" or "limit"."""
+    """The script said no. `reason` is "taken", "address", "limit" or "meet"."""
 
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
@@ -54,7 +56,7 @@ def ask_script(url: str, payload: dict) -> dict:
     with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
         answer = json.loads(response.read())
     reason = answer.get("error")
-    if reason in ("taken", "address", "limit"):
+    if reason in ("taken", "address", "limit", "meet"):
         raise BookingRefused(reason)
     if reason:
         raise RuntimeError(f"booking script: {reason}")
@@ -68,12 +70,31 @@ def openings(url: str, key: str) -> Openings:
                     int(answer["minutes"]), zone)
 
 
-def book(url: str, key: str, start: datetime, name: str, email: str) -> None:
-    ask_script(url, {"key": key, "action": "book", "start": int(start.timestamp()),
-                "name": name, "email": email})
+def book(url: str, key: str, start: datetime, name: str, email: str) -> str:
+    """Book it. Returns the Google Meet link."""
+    answer = ask_script(url, {"key": key, "action": "book", "start": int(start.timestamp()),
+                              "name": name, "email": email})
+    meet = str(answer.get("meet", ""))
+    return meet if re.fullmatch(re.escape(MEET_PREFIX) + r"[a-z-]+", meet) else ""
 
 
-def owner_notice(name: str, email: str, start: datetime, sender: str,
+def code_message(code: str, minutes: int, sender_name: str, sender: str, reply_to: str,
+                 recipient: str) -> EmailMessage:
+    """Proves the address is the visitor's. Nothing they typed is in it, so it
+    can't carry somebody's message to a stranger."""
+    message = EmailMessage()
+    message["Subject"] = f"{code} is your code to book a call"
+    message["From"] = formataddr((sender_name, sender))
+    message["Reply-To"] = reply_to
+    message["To"] = recipient
+    message.set_content(f"Your code is {code}\n\n"
+                        f"Type it in the chat to book your call with {sender_name}. "
+                        f"It works for {minutes} minutes.\n\n"
+                        "If you didn't ask for this, you can ignore this email.")
+    return message
+
+
+def owner_notice(name: str, email: str, start: datetime, meet: str, sender: str,
                  recipient: str) -> EmailMessage:
     """Tells the owner. Google only writes to the guest."""
     message = EmailMessage()
@@ -83,7 +104,8 @@ def owner_notice(name: str, email: str, start: datetime, sender: str,
     message["Reply-To"] = email
     message.set_content(f"{name} ({email}) booked a call through your chatbot.\n\n"
                         f"{say(start)}, {zone_name(start)}\n\n"
-                        "It is in your Google Calendar, with a Meet link.")
+                        + (f"Google Meet: {meet}\n\n" if meet else "")
+                        + "It is in your Google Calendar.")
     return message
 
 
@@ -277,4 +299,4 @@ def zone_name(start: datetime) -> str:
 
 
 __all__ = ["BookingRefused", "Openings", "SCRIPT_KEY_ENV", "SCRIPT_URL_ENV", "Wish", "book",
-           "find_name", "match", "openings", "owner_notice", "say", "understand", "zone_name"]
+           "code_message", "find_name", "match", "openings", "owner_notice", "say", "understand", "zone_name"]
