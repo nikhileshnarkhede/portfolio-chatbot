@@ -377,7 +377,7 @@
 
     "_booking_note": "The public link of your scheduling page. While it is empty, nothing about calls is shown.",
     "booking": {
-      "url": "",
+      "url": "https://calendar.app.google/wCkSxgAURtkeGqsi7",
       "label": "Book a call",
       "reply": "I'd love to talk. Pick any time that works for you. The page only shows times when my calendar is free."
     },
