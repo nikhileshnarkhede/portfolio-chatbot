@@ -8,6 +8,7 @@ const store = { KEY: 'k' };
 const busy = input.busy || [];
 const inserted = [];
 const live = {};   // what is left in the calendar, by id
+let tooFast = input.tooFast || 0;   // how often Google refuses a change
 let waits = input.meetAfter || 0;   // how often Google is asked before the link exists
 class FakeDate extends Date {
   constructor(...args) { args.length ? super(...args) : super(input.now); }
@@ -16,6 +17,9 @@ class FakeDate extends Date {
 function linked(id) {
   if (!input.noMeet && waits-- <= 0) live[id].hangoutLink = 'https://meet.google.com/abc-defg-hij';
   return { ...live[id] };
+}
+function limited() {
+  if (tooFast-- > 0) throw new Error('calendar.events failed with error: Rate Limit Exceeded');
 }
 const context = {
   Date: FakeDate,
@@ -31,6 +35,7 @@ const context = {
   Calendar: {
     Freebusy: { query: () => ({ calendars: { primary: { busy, errors: input.errors } } }) },
     Events: { insert: (event, _id, options) => {
+      limited();
       const id = `e${inserted.length}`;
       inserted.push({ event, options });
       live[id] = { ...event, id };
@@ -38,11 +43,7 @@ const context = {
       return linked(id);
     },
     get: (_cal, id) => linked(id),
-    patch: (change, _cal, id, options) => {
-      if (input.patchFails) throw new Error('patch');
-      Object.assign(live[id], change, { invited: options, linkFirst: Boolean(live[id].hangoutLink) });
-    },
-    remove: (_cal, id) => { delete live[id]; } },
+    remove: (_cal, id) => { limited(); delete live[id]; } },
   },
 };
 vm.createContext(context);

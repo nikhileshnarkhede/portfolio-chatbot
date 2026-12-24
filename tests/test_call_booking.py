@@ -136,20 +136,28 @@ def test_the_script_books_once_and_invites_the_guest():
                                  {"error": "address"}]
     (made,) = result["live"].values()
     assert made["attendees"][0]["email"] == "jane@acme.com"
-    assert made["invited"] == {"sendUpdates": "all"}
+    assert result["inserted"][0]["options"]["sendUpdates"] == "all"
     assert made["conferenceData"]["createRequest"]["conferenceSolutionKey"]["type"] == "hangoutsMeet"
     assert not set("<>/:") & set(made["summary"])
 
 
-def test_nobody_is_invited_before_there_is_a_meet_link():
+def test_without_a_meet_link_nothing_stays_booked():
     slot = datetime(2026, 12, 25, 15, 0, tzinfo=PACIFIC)
     late = _script([_book(slot)], meetAfter=2)
-    assert late["answers"][0]["meet"] == MEET and late["live"]["e0"]["linkFirst"]
+    assert late["answers"][0]["meet"] == MEET and "e0" in late["live"]
     never = _script([_book(slot)], noMeet=True)
     assert never["answers"] == [{"error": "meet"}] and never["live"] == {}
     assert "TODAY" not in never["store"], "the visitor can try again"
-    broken = _script([_book(slot)], patchFails=True)
-    assert broken["answers"] == [{"error": "failed"}] and broken["live"] == {}
+
+
+def test_the_script_tries_again_when_google_is_asked_too_fast():
+    slot = datetime(2026, 12, 25, 15, 0, tzinfo=PACIFIC)
+    busy = _script([_book(slot)], tooFast=2)
+    assert busy["answers"][0]["meet"] == MEET
+    (made,) = busy["live"].values()
+    assert made["attendees"][0]["email"] == "jane@acme.com"
+    stuck = _script([_book(slot)], tooFast=99)
+    assert stuck["answers"] == [{"error": "failed"}] and stuck["live"] == {}
 
 
 def test_the_script_refuses_strangers_bad_times_and_floods():
