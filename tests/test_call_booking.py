@@ -330,11 +330,25 @@ def test_only_google_meet_is_offered(calls, monkeypatch):
     assert "nothing is booked" in _say(app, _code(mails))
 
 
+def _hidden(app):
+    return [b for b in app.button if b.key == "start_booking_button"]
+
+
+@pytest.mark.ui
+def test_the_book_a_call_button_starts_in_the_chat(calls, cfg):
+    app, booked, mails, _ = calls
+    assert cfg.ui.booking.url in " ".join(str(m.value) for m in app.markdown), "the way out stays"
+    _hidden(app)[0].click().run()
+    assert "What day and time" in _last(app)
+    assert not booked and not mails
+
+
 @pytest.mark.ui
 def test_without_a_mail_account_the_link_is_given(calls, cfg, monkeypatch):
     app, booked, *_ = calls
     monkeypatch.delenv("SMTP_PASSWORD")
     assert cfg.ui.booking.url in _say(app, "Can we book a call?") and not booked
+    assert not _hidden(app), "the button opens the page then"
 
 
 @pytest.mark.ui

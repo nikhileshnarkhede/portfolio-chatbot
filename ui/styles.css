@@ -35,7 +35,10 @@
 
 /* the header is empty (toolbarMode = minimal); keep it out of the way */
 header[data-testid="stHeader"] { background: transparent; pointer-events: none; }
-header[data-testid="stHeader"] > * { pointer-events: auto; }
+/* only its own buttons take taps: on a phone it lies over the person's bar */
+header[data-testid="stHeader"] * { pointer-events: none; }
+header[data-testid="stHeader"] :is(button, a, [role="button"]),
+header[data-testid="stHeader"] :is(button, a, [role="button"]) * { pointer-events: auto; }
 
 .stMain .block-container { max-width: 760px; padding: 4rem 2rem 1.5rem; }
 
@@ -94,6 +97,8 @@ header[data-testid="stHeader"] > * { pointer-events: auto; }
     border: 1px solid var(--link);
     border-radius: 980px;
 }
+/* Clicked by the Book a call links, never seen. */
+.st-key-start_booking { display: none; }
 .stApp a.person-call:hover { color: #fff; background: var(--blue); border-color: var(--blue); }
 .person-meta { display: grid; gap: 0.1rem; margin: 0.8rem 0; font-size: 0.875rem; text-align: center; color: var(--text); }
 .person-links { display: flex; justify-content: center; gap: 1.25rem; }

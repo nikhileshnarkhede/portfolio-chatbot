@@ -258,6 +258,7 @@ def main() -> None:
             chat.replies(booking.options())
         elif not resume.awaiting_address():
             chat.next_steps(cfg, resume.offer(cfg))
+    booking.start_in_chat(cfg, chat.ask_next)
 
     if st.session_state.get("show_debug", cfg.ui.show_debug):
         st.divider()

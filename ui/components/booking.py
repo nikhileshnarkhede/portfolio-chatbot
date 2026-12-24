@@ -120,6 +120,34 @@ def _code_limiter() -> resume_mail.SendLimiter:
     return resume_mail.SendLimiter(CODES_PER_DAY, per_address=CODES_PER_ADDRESS)
 
 
+#: What a click on the button asks in the chat.
+OPENING = "Can we book a call?"
+#: The button is a link inside HTML, which Streamlit can't listen to. This hands
+#: its click to a hidden Streamlit button. Without that button, or without
+#: JavaScript, the link opens the booking page.
+_CLICK_SCRIPT = """<script>
+if (!window.callButton) {
+  window.callButton = true;
+  document.addEventListener('click', (event) => {
+    const link = event.target.closest('a.person-call, a.ask-call');
+    const start = document.querySelector('.st-key-start_booking button:not([disabled])');
+    if (!link || !start) return;
+    event.preventDefault();
+    link.closest('details')?.removeAttribute('open');
+    start.click();
+  });
+}
+</script>"""
+
+
+def start_in_chat(cfg: AppConfig, on_click) -> None:
+    """Let the Book a call links start here, where the address gets checked."""
+    if available(cfg) and _connected(cfg):
+        with st.container(key="start_booking"):
+            st.button(OPENING, key="start_booking_button", on_click=on_click, args=(OPENING,))
+            st.html(_CLICK_SCRIPT, unsafe_allow_javascript=True)
+
+
 def link(cfg: AppConfig, css_class: str) -> str:
     """The button as HTML, or nothing. A new tab, because the portfolio shows
     this app in a small window."""
@@ -432,4 +460,5 @@ def _tell_owner(cfg: AppConfig, name: str, email: str, start: datetime, meet: st
 
 
 __all__ = ["CHANGE", "KIND", "RESEND", "YES", "available", "caption", "forget", "handles", "in_progress",
-           "is_request", "link", "options", "reply"]
+           "is_request", "link", "options", "reply",
+           "start_in_chat"]
