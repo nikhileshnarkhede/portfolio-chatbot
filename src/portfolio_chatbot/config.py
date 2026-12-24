@@ -401,6 +401,26 @@ class ResumeEmailConfig(_Base):
     max_per_day: int = Field(default=25, gt=0)
 
 
+class BookingConfig(_Base):
+    """Where visitors pick a time for a call."""
+    #: The public link of a scheduling page. Empty hides the button.
+    url: str = Field(default="", pattern=r"^(https://\S+)?$")
+    label: str = "Book a call"
+    #: What the clone says, above the link, when somebody asks in the chat.
+    reply: str
+
+
+class QuestionReportConfig(_Base):
+    """The email that tells the owner what was asked. Uses the SMTP secrets."""
+    #: Counted from the first question. Keep it under the time an idle app stays
+    #: up on your host, or the report is lost when the app goes to sleep.
+    send_after_hours: float = Field(default=10, gt=0)
+    #: Told to visitors before they ask anything.
+    notice: str = Field(min_length=1)
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = Field(default=465, gt=0)
+
+
 class UIConfig(_Base):
     page_title: str
     page_icon: str
@@ -424,6 +444,11 @@ class UIConfig(_Base):
     follow_ups: list[FollowUp] = Field(default_factory=list)
     #: None turns off emailing the resume.
     resume_email: ResumeEmailConfig | None = None
+    booking: BookingConfig | None = None
+    #: None keeps no record of what visitors ask.
+    question_report: QuestionReportConfig | None = None
+    #: Links under an answer to the projects, papers and certificates it names.
+    show_proof: bool = False
 
 
 class JudgeConfig(_Base):

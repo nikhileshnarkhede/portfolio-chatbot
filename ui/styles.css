@@ -82,6 +82,19 @@ header[data-testid="stHeader"] > * { pointer-events: auto; }
     border-radius: 980px;
 }
 .stApp a.person-email:hover { background: #0077ed; }
+.stApp a.person-call {
+    display: block;
+    margin-top: 0.6rem;
+    padding: calc(0.7rem - 1px) 1.35rem;
+    font-size: 1rem;
+    line-height: 1.3;
+    text-align: center;
+    text-decoration: none;
+    color: var(--link);
+    border: 1px solid var(--link);
+    border-radius: 980px;
+}
+.stApp a.person-call:hover { color: #fff; background: var(--blue); border-color: var(--blue); }
 .person-meta { display: grid; gap: 0.1rem; margin: 0.8rem 0; font-size: 0.875rem; text-align: center; color: var(--text); }
 .person-links { display: flex; justify-content: center; gap: 1.25rem; }
 .stApp .person-links a { font-size: 0.9375rem; font-weight: 500; color: var(--link); text-decoration: none; }
@@ -94,6 +107,8 @@ header[data-testid="stHeader"] > * { pointer-events: auto; }
 .stApp .clone-face { display: block; width: 64px; height: 64px; margin: 0 0 1.25rem; border-radius: 50%; object-fit: cover; background: #fff; }
 .stApp h1 { padding: 0; font-size: 2.5rem; font-weight: 600; line-height: 1.1; letter-spacing: -0.022em; color: #fff; }
 .stApp p.clone-greeting { max-width: 36em; margin: 0; padding-top: 0.9rem; font-size: 1.1875rem; line-height: 1.45; letter-spacing: -0.012em; color: var(--on-dark-muted); }
+
+.stApp p.clone-notice { margin: 0; padding-top: 0.6rem; font-size: 0.875rem; line-height: 1.4; color: var(--on-dark-muted); }
 
 /* ---------- Suggested questions ---------- */
 [class*="st-key-starters_"] {
@@ -145,6 +160,15 @@ header[data-testid="stHeader"] > * { pointer-events: auto; }
     background: var(--dark-raised);
     border-radius: 18px;
 }
+
+/* what an answer rests on, one tap away */
+.stApp .proof { padding: 0.75rem 0 1rem; border-top: 1px solid var(--dark-line); }
+.stApp [data-testid="stChatMessageContent"] .proof p { margin: 0 0 0.25rem; font-size: 0.875rem; color: var(--on-dark-muted); }
+.stApp .proof ul { margin: 0; padding: 0; list-style: none; }
+.stApp [data-testid="stChatMessageContent"] .proof li { margin: 0; padding: 0.2rem 0; font-size: 0.9375rem; line-height: 1.4; }
+.stApp .proof a { text-decoration: none; }
+.stApp .proof a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.stApp .proof span { margin-left: 0.35rem; font-size: 0.8125rem; color: var(--on-dark-muted); }
 
 .stApp .clone-thinking { color: var(--on-dark-muted); }
 

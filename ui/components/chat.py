@@ -25,8 +25,10 @@ from urllib.parse import quote, urlencode
 
 import streamlit as st
 
+from portfolio_chatbot import proof, question_report
 from portfolio_chatbot.config import AppConfig
 from portfolio_chatbot.graph import run_turn
+from ui.components import booking, report
 
 CURSOR = "▌"
 FOLLOW_UPS_SHOWN = 3
@@ -108,7 +110,7 @@ def next_steps(cfg: AppConfig, resume_offer: str | None = None) -> None:
     if not transcript or transcript[-1]["role"] != "assistant":
         return
 
-    # Turns about sending the resume are not questions: one of them is an address.
+    # Turns about the resume or a call are not questions: one can be an address.
     asked = [m["content"] for m in transcript if m["role"] == "user" and "kind" not in m]
     route = ((st.session_state.last_state or {}).get("route") or {}).get("rule_name")
 
@@ -122,9 +124,11 @@ def next_steps(cfg: AppConfig, resume_offer: str | None = None) -> None:
                 "subject": "A question from your AI clone",
                 "body": f'I asked your AI clone: "{asked[-1]}"\n\n',
             }, quote_via=quote)
+            call = booking.link(cfg, "ask-call")
             href = html.escape(f"mailto:{cfg.ui.contact.email}?{query}")
             st.markdown(f'<p class="ask-person">Want it from the real me? '
-                        f'<a href="{href}">Email this question</a></p>',
+                        f'<a href="{href}">Email this question</a>'
+                        f'{call and " or "}{call}</p>',
                         unsafe_allow_html=True)
 
 
@@ -138,12 +142,30 @@ def readable(answer: str) -> str:
     return _LINE_BREAK_TAG.sub(" ", answer)
 
 
+def _show_proof(items: list[proof.Proof]) -> None:
+    if not items:
+        return
+    links = "".join(
+        f'<li><a href="{html.escape(p.url)}" target="_blank" rel="noopener">'
+        f'{html.escape(p.label)}</a> <span>{html.escape(p.kind)}</span></li>' for p in items)
+    st.markdown(f'<div class="proof"><p>See the proof</p><ul>{links}</ul></div>',
+                unsafe_allow_html=True)
+
+
+def _proof_for(cfg: AppConfig, question: str, final) -> list[proof.Proof]:
+    text = final["answer"]
+    if not cfg.ui.show_proof or final.get("error") or question_report.is_unanswered(text):
+        return []
+    return proof.find(question, text, cfg)
+
+
 def render_history(cfg: AppConfig) -> None:
     for message in st.session_state.transcript:
         avatar = cfg.ui.assistant_avatar if message["role"] == "assistant" else None
         with st.chat_message(message["role"], avatar=avatar):
             st.markdown(readable(message["content"]) if message["role"] == "assistant"
                         else message["content"])
+            _show_proof(message.get("proof", []))
 
 
 def take_question(cfg: AppConfig, caption: str | None = None) -> str | None:
@@ -194,8 +216,12 @@ def answer(cfg: AppConfig, question: str, thread_id: str) -> None:
 
         if final.get("error"):
             _failure_notice(final)
+        items = _proof_for(cfg, question, final)
+        _show_proof(items)
 
-    st.session_state.transcript.append({"role": "assistant", "content": final["answer"]})
+    st.session_state.transcript.append(
+        {"role": "assistant", "content": final["answer"], "proof": items})
+    report.record(cfg, question, final)
     st.session_state.last_state = final
     st.session_state.turn_count += 1
 

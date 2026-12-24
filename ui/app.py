@@ -38,7 +38,15 @@ from portfolio_chatbot.llm.provider import (  # noqa: E402
     resolve_api_key,
 )
 from portfolio_chatbot.resume_mail import SMTP_PASSWORD_ENV, SMTP_USER_ENV  # noqa: E402
-from ui.components import chat, debug_panel, header, resume, sidebar_controls  # noqa: E402
+from ui.components import (  # noqa: E402
+    booking,
+    chat,
+    debug_panel,
+    header,
+    report,
+    resume,
+    sidebar_controls,
+)
 
 
 def _secret(name: str, default: str | None = None) -> str | None:
@@ -73,7 +81,7 @@ def _load_secrets() -> bool:
     key = _secret(API_KEY_ENV, "") or resolve_api_key()
     if key:
         os.environ[API_KEY_ENV] = str(key).strip()
-    # Optional: the account that emails the resume.
+    # Optional: the account that emails the resume and the question report.
     for name in (SMTP_USER_ENV, SMTP_PASSWORD_ENV):
         value = _secret(name)
         if value:
@@ -206,7 +214,7 @@ def main() -> None:
 
     if not question and not st.session_state.transcript:
         with first_screen.container():
-            header.opening(cfg)
+            header.opening(cfg, cfg.ui.question_report.notice if report.available(cfg) else "")
             chat.quick_actions(cfg, resume.offer(cfg))
 
     with conversation:
@@ -225,7 +233,10 @@ def main() -> None:
         chat.ask_next(question)
         st.rerun()
 
-    if question:
+    if question and booking.handles(cfg, question):
+        with conversation:
+            booking.reply(cfg, question)
+    elif question:
         with conversation:
             if not has_key:
                 _missing_key_notice()

@@ -205,6 +205,25 @@ Yes. It asks for an address, then sends a short message with your file attached.
 Sending is limited per visit, per address and per day. The counts reset when the
 app restarts. Another mail provider works too: set `smtp_host` and `smtp_port`.
 
+**Can visitors book a call with me?**
+Yes. Make a booking page in Google Calendar (Create, then Appointment schedule)
+or another scheduling service, and let it check your calendar so it only offers
+free times. Then replace `"booking": null` in `my_profile.json` with your own
+version of the `booking` block in `configs/default.json`, with your page's link
+as `url`.
+
+**Can I see what visitors ask?**
+Yes, by email. Set up `SMTP_USER` and `SMTP_PASSWORD` as above, then replace
+`"question_report": null` with your own version of the `question_report` block
+in `configs/default.json`. You get the questions 10 hours after the first one,
+with the ones the bot couldn't answer on top. Visitors see the `notice` before
+they ask. Questions wait in memory, so a restart loses the ones not sent yet.
+
+**What is "See the proof" under an answer?**
+Links to the projects, papers and certificates the answer names. They come from
+the `url` and `doi` in your `resume.txt`, and must be in your allowed links. Turn
+it off with `"show_proof": false` in the `ui` block.
+
 **Is my API key safe?**
 It is only stored in Streamlit's Secrets or in `.streamlit/secrets.toml` /
 `.env` on your machine. Those files are in `.gitignore`, so they are never

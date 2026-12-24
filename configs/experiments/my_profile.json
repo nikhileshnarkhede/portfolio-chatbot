@@ -64,7 +64,11 @@
     ],
     "follow_ups": [],
     "_resume_email_note": "Off. To let the bot email your resume file, see docs/MAKE_YOUR_OWN.md.",
-    "resume_email": null
+    "resume_email": null,
+    "_booking_note": "Off. To add a Book a call button, see docs/MAKE_YOUR_OWN.md.",
+    "booking": null,
+    "_question_report_note": "Off. To be emailed what visitors ask, see docs/MAKE_YOUR_OWN.md.",
+    "question_report": null
   },
 
   "run": {

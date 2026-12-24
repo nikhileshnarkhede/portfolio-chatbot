@@ -23,6 +23,7 @@ from pathlib import Path
 import streamlit as st
 
 from portfolio_chatbot.config import AppConfig
+from ui.components import booking
 
 STYLES = Path(__file__).resolve().parents[1] / "styles.css"
 
@@ -58,7 +59,8 @@ def _details(cfg: AppConfig) -> str:
 
     # Contact comes first: a laptop window is often too short for the whole
     # panel, and the way to reach the person must not be the part that is cut.
-    return (f'{email}<div class="person-meta">{address}{meta}</div>'
+    call = booking.link(cfg, "person-call")
+    return (f'{email}{call}<div class="person-meta">{address}{meta}</div>'
             f'<div class="person-links">{links}</div>'
             f'<dl class="person-facts">{facts}</dl>')
 
@@ -82,7 +84,7 @@ def person(cfg: AppConfig) -> None:
     )
 
 
-def opening(cfg: AppConfig) -> None:
+def opening(cfg: AppConfig, notice: str = "") -> None:
     """The clone introduces itself and says what it is before anything else."""
     with st.container(key="opening"):
         st.markdown(f'<img class="clone-face" src="{escape(cfg.ui.assistant_avatar)}" alt="">',
@@ -91,6 +93,8 @@ def opening(cfg: AppConfig) -> None:
         if cfg.ui.greeting:
             st.markdown(f'<p class="clone-greeting">{escape(cfg.ui.greeting)}</p>',
                         unsafe_allow_html=True)
+        if notice:
+            st.markdown(f'<p class="clone-notice">{escape(notice)}</p>', unsafe_allow_html=True)
 
 
 __all__ = ["inject_styles", "person", "opening"]
