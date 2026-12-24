@@ -14,10 +14,15 @@ from portfolio_chatbot import question_report, resume_mail
 from portfolio_chatbot.config import AppConfig
 
 
-def available(cfg: AppConfig) -> bool:
-    return bool(cfg.ui.question_report and cfg.ui.contact.email
+def can_send(cfg: AppConfig) -> bool:
+    """Is there an account to send from and an owner to write to?"""
+    return bool(cfg.ui.contact.email
                 and os.environ.get(resume_mail.SMTP_USER_ENV)
                 and os.environ.get(resume_mail.SMTP_PASSWORD_ENV))
+
+
+def available(cfg: AppConfig) -> bool:
+    return bool(cfg.ui.question_report) and can_send(cfg)
 
 
 @st.cache_resource(show_spinner=False)
@@ -45,4 +50,4 @@ def record(cfg: AppConfig, question: str, final) -> None:
          settings.smtp_port).record(st.session_state.thread_id, question, outcome)
 
 
-__all__ = ["available", "record"]
+__all__ = ["available", "can_send", "record"]
