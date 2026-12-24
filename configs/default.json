@@ -372,7 +372,7 @@
       "smtp_host": "smtp.gmail.com",
       "smtp_port": 465,
       "max_per_visit": 2,
-      "max_per_day": 25
+      "max_per_day": 450
     }
   },
 
