@@ -195,6 +195,7 @@ def main() -> None:
     header.person(cfg)
 
     has_key = _load_secrets()
+    report.start(cfg)
 
     if not cfg.index_path.exists() and not _build_index(cfg.index_fingerprint, cfg):
         return

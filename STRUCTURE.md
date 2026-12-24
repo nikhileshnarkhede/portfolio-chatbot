@@ -60,7 +60,7 @@ Blocks: `paths`, `ingestion`, `embedding`, `vectorstore`, `retrieval`, `llm`,
 | `resume_mail.py` | Emails the resume file: spots the request, builds the fixed message, sends over SMTP, caps sends. No model involved. |
 | `proof.py` | Links under an answer: the resume items it names, or the projects that list the skill asked about. No model involved. |
 | `call_booking.py` | Reads a day and time from a message, matches it to the free times, and books through `integrations/google-calendar/`, a script in the owner's Google account. No model involved. |
-| `question_report.py` | Batches visitors' questions in memory and builds the report emailed to the owner. |
+| `question_report.py` | Collects visitors' questions in memory and builds the report emailed to the owner once a day. |
 | `llm/provider.py` | Groq client factory, cached. Key resolved at runtime from four sources — env, secrets.toml, `GROQ_API_KEY_FILE`, `/run/secrets/groq_api_key` — never from config. |
 | `llm/fallback.py` | The rate-limit chain, as a pure function over a callable. Harvests TTFT and token usage off the raw chunks. |
 | `prompts/loader.py` | Resolve a prompt id to a validated `PromptTemplate`. |

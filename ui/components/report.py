@@ -7,6 +7,8 @@ Off until a sending account is in secrets, the same one that emails the resume.
 from __future__ import annotations
 
 import os
+from datetime import time
+from zoneinfo import ZoneInfo
 
 import streamlit as st
 
@@ -25,15 +27,27 @@ def available(cfg: AppConfig) -> bool:
     return bool(cfg.ui.question_report) and can_send(cfg)
 
 
-@st.cache_resource(show_spinner=False)
-def _log(recipient: str, hours: float, host: str, port: int) -> question_report.QuestionLog:
+@st.cache_resource(show_spinner=False, on_release=lambda log: log.close())
+def _log(recipient: str, at: str, zone: str, host: str, port: int) -> question_report.QuestionLog:
     """One log for every visitor, kept until the app restarts."""
     def deliver(batch: question_report.Batch) -> None:
         user = os.environ[resume_mail.SMTP_USER_ENV].strip()
         resume_mail.send(question_report.build_message(batch, user, recipient), host, port,
                          user, os.environ[resume_mail.SMTP_PASSWORD_ENV])
 
-    return question_report.QuestionLog(deliver, hours * 3600)
+    return question_report.QuestionLog(deliver, time.fromisoformat(at), ZoneInfo(zone))
+
+
+def _current(cfg: AppConfig) -> question_report.QuestionLog:
+    settings = cfg.ui.question_report
+    return _log(cfg.ui.contact.email, settings.send_at, settings.timezone,
+                settings.smtp_host, settings.smtp_port)
+
+
+def start(cfg: AppConfig) -> None:
+    """Start the daily clock. Any visit does, so a quiet day is reported too."""
+    if available(cfg):
+        _current(cfg)
 
 
 def record(cfg: AppConfig, question: str, final) -> None:
@@ -45,9 +59,7 @@ def record(cfg: AppConfig, question: str, final) -> None:
         outcome = question_report.UNANSWERED
     else:
         outcome = question_report.ANSWERED
-    settings = cfg.ui.question_report
-    _log(cfg.ui.contact.email, settings.send_after_hours, settings.smtp_host,
-         settings.smtp_port).record(st.session_state.thread_id, question, outcome)
+    _current(cfg).record(st.session_state.thread_id, question, outcome)
 
 
-__all__ = ["available", "can_send", "record"]
+__all__ = ["available", "can_send", "record", "start"]

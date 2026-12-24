@@ -237,9 +237,12 @@ Without these secrets the bot gives your booking link instead.
 **Can I see what visitors ask?**
 Yes, by email. Set up `SMTP_USER` and `SMTP_PASSWORD` as above, then replace
 `"question_report": null` with your own version of the `question_report` block
-in `configs/default.json`. You get the questions 10 hours after the first one,
-with the ones the bot couldn't answer on top. Visitors see the `notice` before
-they ask. Questions wait in memory, so a restart loses the ones not sent yet.
+in `configs/default.json`. You get one email a day at `send_at`, in your
+`timezone`, with the questions the bot couldn't answer on top. A day without
+questions sends a short email too. Visitors see the `notice` before they ask.
+Questions wait in memory, so a restart loses the ones not sent yet, and so does
+an app that falls asleep: on Streamlit Cloud, have something open it at least
+every 12 hours.
 
 **What is "See the proof" under an answer?**
 Links to the projects, papers and certificates the answer names. They come from

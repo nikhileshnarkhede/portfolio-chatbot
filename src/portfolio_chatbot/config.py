@@ -412,9 +412,9 @@ class BookingConfig(_Base):
 
 class QuestionReportConfig(_Base):
     """The email that tells the owner what was asked. Uses the SMTP secrets."""
-    #: Counted from the first question. Keep it under the time an idle app stays
-    #: up on your host, or the report is lost when the app goes to sleep.
-    send_after_hours: float = Field(default=10, gt=0)
+    #: Every day at this time, 24-hour clock. The app has to be awake then.
+    send_at: str = Field(default="21:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    timezone: str = "America/Los_Angeles"
     #: Told to visitors before they ask anything.
     notice: str = Field(min_length=1)
     smtp_host: str = "smtp.gmail.com"
