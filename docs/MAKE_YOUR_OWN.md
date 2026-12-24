@@ -230,9 +230,10 @@ checks when you're free and adds the call. The chatbot never sees your events.
    BOOKING_SCRIPT_KEY = "the key that setup printed"
    ```
 
-Keep the key private: anyone with both values can see your free times and book
-calls. To change it, delete `KEY` under Script Properties and run `setup` again.
-Without these secrets the bot gives your booking link instead.
+Keep the key private: anyone with both values can see your free times, book
+calls and read questions not emailed yet. To change it, delete `KEY` under
+Script Properties and run `setup` again. Without these secrets the bot gives
+your booking link instead.
 
 **Can I see what visitors ask?**
 Yes, by email. Set up `SMTP_USER` and `SMTP_PASSWORD` as above, then replace
@@ -240,9 +241,11 @@ Yes, by email. Set up `SMTP_USER` and `SMTP_PASSWORD` as above, then replace
 in `configs/default.json`. You get one email a day at `send_at`, in your
 `timezone`, with the questions the bot couldn't answer on top. A day without
 questions sends a short email too. Visitors see the `notice` before they ask.
-Questions wait in memory, so a restart loses the ones not sent yet, and so does
-an app that falls asleep: on Streamlit Cloud, have something open it at least
-every 12 hours.
+
+A restart loses the questions not sent yet, unless you set up the script above:
+then each question is also saved in your own Google account until it is emailed.
+On Streamlit Cloud, have something open the app at least every 12 hours, or it
+is asleep when the report is due.
 
 **What is "See the proof" under an answer?**
 Links to the projects, papers and certificates the answer names. They come from

@@ -1,8 +1,9 @@
 /**
  * Lets the chatbot book calls in your Google Calendar.
  *
- * Runs in your own Google account, for free. The chatbot can do two things
- * through it and nothing else: ask which times are free, and book one of them.
+ * Runs in your own Google account, for free. The chatbot can ask which times are
+ * free and book one of them. It also keeps visitors' questions here until they
+ * are emailed to you, so a restart doesn't lose them. It can do nothing else.
  * It never sees what is in your calendar. The rules are enforced here, so they
  * hold whatever the chatbot sends. Setup: docs/MAKE_YOUR_OWN.md.
  *
@@ -15,6 +16,7 @@ const MINUTES = 30;
 const MIN_NOTICE_HOURS = 4;
 const MAX_DAYS_AHEAD = 60;
 const MAX_BOOKINGS_PER_DAY = 5;
+const MAX_QUESTIONS_KEPT = 300; // Google allows a script 500 KB
 
 /** Run this once by hand. It asks for access and prints the chatbot's key. */
 function setup() {
@@ -34,6 +36,9 @@ function doPost(e) {
     if (!key || request.key !== key) answer = { error: 'key' };
     else if (request.action === 'free') answer = describe_();
     else if (request.action === 'book') answer = book_(request);
+    else if (request.action === 'keep') answer = keep_(request);
+    else if (request.action === 'kept') answer = kept_();
+    else if (request.action === 'forget') answer = forget_(request);
     else answer = { error: 'request' };
   } catch (problem) {
     console.error(problem);
@@ -114,4 +119,38 @@ function book_(request) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/** Questions are kept as properties named Q and an id, beside KEY and TODAY. */
+function keep_(request) {
+  const id = String(request.id || '');
+  const entry = JSON.stringify(request.entry || null);
+  if (!/^[0-9a-f]{32}$/.test(id) || entry === 'null' || entry.length > 2000) {
+    return { error: 'request' };
+  }
+  const store = PropertiesService.getScriptProperties();
+  if (store.getKeys().filter(isQuestion_).length >= MAX_QUESTIONS_KEPT) return { error: 'full' };
+  store.setProperty('Q' + id, entry);
+  return { kept: id };
+}
+
+function kept_() {
+  const all = PropertiesService.getScriptProperties().getProperties();
+  const questions = {};
+  Object.keys(all).filter(isQuestion_).forEach((name) => {
+    questions[name.slice(1)] = JSON.parse(all[name]);
+  });
+  return { questions: questions, reported: Number(all.REPORTED || 0) };
+}
+
+function forget_(request) {
+  const store = PropertiesService.getScriptProperties();
+  (request.ids || []).map((id) => 'Q' + id).filter(isQuestion_)
+    .forEach((name) => store.deleteProperty(name));
+  store.setProperty('REPORTED', String(Number(request.reported) || 0));
+  return { forgotten: true };
+}
+
+function isQuestion_(name) {
+  return /^Q[0-9a-f]{32}$/.test(name);
 }

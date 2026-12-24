@@ -5,8 +5,8 @@ No model is involved: what a visitor types is read here with patterns, and their
 name and address never reach the model provider or `runs/`.
 
 The calendar sits behind a small script in the owner's Google account
-(`integrations/google-calendar/`). It answers two requests, which times are free
-and book this one, and enforces the hours, the notice and the daily limit
+(`integrations/google-calendar/`). It says which times are free and books one,
+and enforces the hours, the notice and the daily limit
 itself. The address and key of that script come from the environment or Streamlit
 secrets (`BOOKING_SCRIPT_URL`, `BOOKING_SCRIPT_KEY`), never from config.
 """
@@ -45,7 +45,8 @@ class Openings:
     timezone: ZoneInfo
 
 
-def _call(url: str, payload: dict) -> dict:
+def ask_script(url: str, payload: dict) -> dict:
+    """One request to the script. `question_store.py` uses it too."""
     if not url.startswith(SCRIPT_URL_PREFIX):
         raise ValueError(f"{SCRIPT_URL_ENV} must start with {SCRIPT_URL_PREFIX}")
     request = urllib.request.Request(
@@ -61,14 +62,14 @@ def _call(url: str, payload: dict) -> dict:
 
 
 def openings(url: str, key: str) -> Openings:
-    answer = _call(url, {"key": key, "action": "free"})
+    answer = ask_script(url, {"key": key, "action": "free"})
     zone = ZoneInfo(answer["timezone"])
     return Openings(tuple(datetime.fromtimestamp(s, zone) for s in answer["free"]),
                     int(answer["minutes"]), zone)
 
 
 def book(url: str, key: str, start: datetime, name: str, email: str) -> None:
-    _call(url, {"key": key, "action": "book", "start": int(start.timestamp()),
+    ask_script(url, {"key": key, "action": "book", "start": int(start.timestamp()),
                 "name": name, "email": email})
 
 

@@ -177,6 +177,7 @@ def calls(cfg, fake_index, monkeypatch):
         raise AssertionError("a name or address must never reach the graph")
 
     monkeypatch.setattr("ui.components.chat.run_turn", no_model)
+    monkeypatch.setattr("ui.components.report.start", lambda _cfg: None)   # it would call the script
     app = AppTest.from_file(str(PROJECT_ROOT / "ui" / "app.py"), default_timeout=120)
     yield app.run(), booked, mails, slots
     st.cache_resource.clear()

@@ -6,6 +6,7 @@ machine and no test waits for a timer to run out.
 from __future__ import annotations
 
 from datetime import datetime, time
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -127,6 +128,119 @@ def test_a_failed_report_is_kept_and_tried_again(caplog):
     log.flush()
     log._timer.cancel()
     assert [q for _, q in sent[0].entries] == ["one", "two"]
+
+
+class Store:
+    """The script's store: outlives a QuestionLog, and can be unreachable."""
+    def __init__(self):
+        self.entries, self.reported, self.down = {}, None, False
+
+    def _reach(self):
+        if self.down:
+            raise OSError
+
+    def keep(self, entry_id, entry):
+        self._reach()
+        self.entries[entry_id] = entry
+
+    def kept(self):
+        self._reach()
+        return dict(self.entries), self.reported
+
+    def forget(self, ids, reported):
+        self._reach()
+        for i in ids:
+            self.entries.pop(i, None)
+        self.reported = reported
+
+
+@pytest.fixture
+def at_once(monkeypatch):
+    """No threads: saving happens in place and a timer is only noted down."""
+    monkeypatch.setattr(qr, "_in_background", lambda work, *args: work(*args))
+    monkeypatch.setattr(qr.QuestionLog, "_start", lambda self, seconds: setattr(
+        self, "_timer", SimpleNamespace(interval=seconds, cancel=lambda: None)))
+
+
+def _questions(batch):
+    return [q for _, q in batch.entries]
+
+
+def test_questions_survive_a_restart(at_once):
+    sent, store = [], Store()
+    _log(sent.append, store=store).record("a", "before", qr.ANSWERED)
+    after = _log(sent.append, Clock(2026, 12, 24, 13), store=store)
+    after.record("b", "after", qr.ANSWERED)
+    after.flush()
+    after._timer.cancel()
+    assert _questions(sent[0]) == ["before", "after"] and sent[0].visits == {"a", "b"}
+    assert sent[0].since.hour == 12
+    assert not store.entries
+    after.flush()
+    after._timer.cancel()
+    assert _questions(sent[1]) == [], "none is sent twice"
+
+
+def test_a_report_missed_while_down_goes_out_on_return(at_once):
+    store = Store()
+    _log(lambda _b: None, store=store).record("a", "one", qr.ANSWERED)
+    late = _log(lambda _b: None, Clock(2026, 12, 25, 8), store=store)
+    assert late._timer.interval == 0
+    store.reported = datetime(2026, 12, 24, 21, 0, 5, tzinfo=PACIFIC)
+    assert _log(lambda _b: None, Clock(2026, 12, 25, 8), store=store)._timer.interval == 13 * 3600
+
+
+def test_after_a_late_report_tonight_still_has_one(at_once):
+    store = Store()
+    store.reported = datetime(2026, 12, 23, 21, tzinfo=PACIFIC)
+    log = _log(lambda _b: None, Clock(2026, 12, 25, 8), store=store)
+    log.flush()
+    log._timer.cancel()
+    assert log._due == datetime(2026, 12, 25, 21, tzinfo=PACIFIC)
+
+
+def test_the_report_goes_out_when_the_store_cannot_be_reached(at_once):
+    sent, store = [], Store()
+    log = _log(sent.append, store=store)
+    log.record("a", "saved", qr.ANSWERED)
+    store.down = True
+    log.record("a", "not saved", qr.ANSWERED)
+    log.flush()
+    log._timer.cancel()
+    store.down = False
+    log.flush()
+    log._timer.cancel()
+    assert [_questions(b) for b in sent] == [["saved", "not saved"], []]
+    assert not store.entries
+
+
+def test_the_store_speaks_to_the_script(monkeypatch):
+    """Both sides together: what Python sends is what Code.gs accepts."""
+    from portfolio_chatbot import question_store
+    from tests.test_call_booking import _script
+
+    asked = []
+    monkeypatch.setattr(question_store, "ask_script", lambda _url, request: (
+        asked.append(request), _script(asked)["answers"][-1])[1])
+    store = question_store.ScriptStore("https://script.google.com/x", "k")
+    entry = qr.Entry(datetime(2026, 12, 24, 12, tzinfo=PACIFIC), "a", qr.UNANSWERED, "Salary? \u00e9")
+    store.keep("0" * 32, entry)
+    assert store.kept() == ({"0" * 32: entry}, None)
+    store.forget(["0" * 32, "KEY"], entry.asked)
+    assert store.kept() == ({}, entry.asked)
+
+
+def test_the_script_keeps_a_limited_number_and_guards_its_key():
+    from tests.test_call_booking import _script
+
+    entry = {"question": "x"}
+    result = _script([{"action": "kept", "key": "wrong"}, {"action": "keep", "id": "EY", "entry": entry},
+                      {"action": "keep", "id": "0" * 32, "entry": {"question": "x" * 3000}},
+                      *({"action": "keep", "id": f"{i:032x}", "entry": entry} for i in range(301))])
+    answers = result["answers"]
+    assert answers[:3] == [{"error": "key"}, {"error": "request"}, {"error": "request"}]
+    assert answers[-2] == {"kept": f"{299:032x}"} and answers[-1] == {"error": "full"}
+    assert result["store"]["KEY"] == "k"
 
 
 def test_a_flood_is_counted_not_kept():

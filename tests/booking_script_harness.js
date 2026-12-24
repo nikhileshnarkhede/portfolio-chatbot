@@ -15,7 +15,9 @@ const context = {
   Date: FakeDate,
   console: { log() {}, error() {} },
   PropertiesService: { getScriptProperties: () => ({
-    getProperty: (k) => store[k] || null, setProperty: (k, v) => { store[k] = v; } }) },
+    getProperty: (k) => store[k] || null, setProperty: (k, v) => { store[k] = v; },
+    getKeys: () => Object.keys(store), getProperties: () => ({ ...store }),
+    deleteProperty: (k) => { delete store[k]; } }) },
   LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
   Session: { getScriptTimeZone: () => process.env.TZ },
   Utilities: { getUuid: () => 'uuid', formatDate: (d) => d.toISOString().slice(0, 10) },
@@ -32,4 +34,4 @@ vm.createContext(context);
 vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), context);
 const answers = input.requests.map((r) => JSON.parse(
   context.doPost({ postData: { contents: JSON.stringify({ key: 'k', ...r }) } })));
-process.stdout.write(JSON.stringify({ answers, inserted }));
+process.stdout.write(JSON.stringify({ answers, inserted, store }));

@@ -12,8 +12,9 @@ from zoneinfo import ZoneInfo
 
 import streamlit as st
 
-from portfolio_chatbot import question_report, resume_mail
+from portfolio_chatbot import call_booking, question_report, resume_mail
 from portfolio_chatbot.config import AppConfig
+from portfolio_chatbot.question_store import ScriptStore
 
 
 def can_send(cfg: AppConfig) -> bool:
@@ -35,7 +36,10 @@ def _log(recipient: str, at: str, zone: str, host: str, port: int) -> question_r
         resume_mail.send(question_report.build_message(batch, user, recipient), host, port,
                          user, os.environ[resume_mail.SMTP_PASSWORD_ENV])
 
-    return question_report.QuestionLog(deliver, time.fromisoformat(at), ZoneInfo(zone))
+    url = os.environ.get(call_booking.SCRIPT_URL_ENV, "").strip()
+    key = os.environ.get(call_booking.SCRIPT_KEY_ENV, "").strip()
+    store = ScriptStore(url, key) if url and key else None
+    return question_report.QuestionLog(deliver, time.fromisoformat(at), ZoneInfo(zone), store)
 
 
 def _current(cfg: AppConfig) -> question_report.QuestionLog:

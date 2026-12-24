@@ -1,11 +1,13 @@
 """
 question_report.py - email the owner what visitors asked.
 
-Questions wait in memory and go out together, once a day at a fixed time. A day
+Questions wait and go out together, once a day at a fixed time. A day
 without questions sends a short email too, so a missing email always means
-something is wrong. The app has to be running at that time: a free host puts an
-idle app to sleep (after 12 hours on Streamlit Community Cloud), so something
-has to visit it. A restart loses whatever is still waiting.
+something is wrong. A free host puts an idle app to sleep (after 12 hours on
+Streamlit Community Cloud), so something has to visit it. With a store
+(`question_store.py`) the questions survive a restart, and a report whose time
+passed while the app was down goes out when it is back. Without one, a restart
+loses whatever is still waiting.
 
 Only the question text and whether it was answered are kept: no address, name or
 device. Turns about sending the resume never get here, because they can hold a
@@ -17,10 +19,12 @@ from __future__ import annotations
 import logging
 import re
 import threading
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta, timezone, tzinfo
 from email.message import EmailMessage
+from typing import Protocol
 
 ANSWERED, UNANSWERED, FAILED = "answered", "unanswered", "failed"
 
@@ -41,6 +45,21 @@ log = logging.getLogger(__name__)
 
 def is_unanswered(answer: str) -> bool:
     return bool(_NOT_KNOWN.search(answer.replace("\u2019", "'")))
+
+
+@dataclass(frozen=True)
+class Entry:
+    asked: datetime
+    visit: str
+    outcome: str
+    question: str
+
+
+class Store(Protocol):
+    """Where questions are safe from a restart."""
+    def keep(self, entry_id: str, entry: Entry) -> None: ...
+    def kept(self) -> tuple[dict[str, Entry], datetime | None]: ...
+    def forget(self, ids: list[str], reported: datetime) -> None: ...
 
 
 @dataclass
@@ -93,40 +112,63 @@ class QuestionLog:
     """Collects questions from every visitor and delivers them once a day."""
 
     def __init__(self, deliver: Callable[[Batch], None], at: time, zone: tzinfo,
-                 retry_seconds: float = RETRY_SECONDS,
+                 store: Store | None = None, retry_seconds: float = RETRY_SECONDS,
                  now: Callable[[tzinfo], datetime] = datetime.now) -> None:
-        self._deliver, self._at, self._zone = deliver, at, zone
+        self._deliver, self._at, self._zone, self._store = deliver, at, zone, store
         self._retry, self._now = retry_seconds, now
         self._lock = threading.Lock()
         self._closed = False
-        self._batch = Batch(since=now(zone))
-        self._due = next_report(now(zone), at)
+        self._entries: dict[str, Entry] = {}
+        self._dropped = 0
+        #: Already emailed. Kept in case one reaches the store late.
+        self._reported: set[str] = set()
+        self._since = now(zone)
+        self._due = next_report(self._since, at)
         self._start(self._seconds_left())
+        if store:
+            _in_background(self._catch_up)
 
     def record(self, visit: str, question: str, outcome: str) -> None:
+        text = " ".join(question.split())[:MAX_CHARS]
+        entry_id, entry = uuid.uuid4().hex, Entry(self._now(self._zone), visit, outcome, text)
         with self._lock:
-            self._batch.visits.add(visit)
-            if len(self._batch.entries) < MAX_QUESTIONS:
-                text = " ".join(question.split())
-                self._batch.entries.append((outcome, text[:MAX_CHARS]))
-            else:
-                self._batch.dropped += 1
+            if len(self._entries) >= MAX_QUESTIONS:
+                self._dropped += 1
+                return
+            self._entries[entry_id] = entry
+        if self._store:
+            # Saving takes a second or two. The visitor should not wait for it.
+            _in_background(self._keep, entry_id, entry)
 
     def flush(self) -> None:
         """Deliver now. On failure the questions go back and are tried later."""
+        kept, last = self._kept()
         with self._lock:
-            batch, self._batch = self._batch, Batch(since=self._now(self._zone))
-        if self._closed and not batch.entries:
+            entries, dropped, since = self._entries, self._dropped, self._since
+            self._entries, self._dropped, self._since = {}, 0, self._now(self._zone)
+        if self._closed and not entries:
             return
+        report = {i: e for i, e in {**kept, **entries}.items() if i not in self._reported}
+        ordered = sorted(report.values(), key=lambda e: e.asked)
+        start = min([since, *([last] if last else []), *(e.asked for e in ordered[:1])])
         try:
-            self._deliver(batch)
+            self._deliver(Batch(start.astimezone(self._zone),
+                                [(e.outcome, e.question) for e in ordered],
+                                {e.visit for e in ordered}, dropped))
         except Exception as exc:
             # The type only: an SMTP error can quote an address.
             log.error("Question report failed: %s", type(exc).__name__)
             with self._lock:
-                self._batch = _joined(batch, self._batch)
+                self._entries, self._since = {**entries, **self._entries}, since
+                self._dropped += dropped
                 self._start(self._retry)
             return
+        self._reported |= report.keys()
+        if self._store:
+            try:
+                self._store.forget([*{**kept, **entries}], self._now(self._zone))
+            except Exception as exc:
+                log.error("Reported questions not deleted: %s", type(exc).__name__)
         if not self._closed:
             # Counted from the time just served: a timer that fires a moment
             # early must not serve the same evening twice.
@@ -134,8 +176,38 @@ class QuestionLog:
             self._start(self._seconds_left())
 
     def close(self) -> None:
-        """Stop the daily email. Questions already here still go out once."""
+        """Stop the daily email. The next log sends what is in the store. Without
+        a store, questions already here still go out once."""
         self._closed = True
+        if self._store:
+            self._timer.cancel()
+
+    def _keep(self, entry_id: str, entry: Entry) -> None:
+        try:
+            self._store.keep(entry_id, entry)
+        except Exception as exc:
+            log.error("Question kept in memory only: %s", type(exc).__name__)
+
+    def _kept(self) -> tuple[dict[str, Entry], datetime | None]:
+        """What the store holds. Nothing if it can't be read: the report then
+        covers what is in memory, and the rest waits for the next one."""
+        if not self._store:
+            return {}, None
+        try:
+            return self._store.kept()
+        except Exception as exc:
+            log.error("Kept questions not read: %s", type(exc).__name__)
+            return {}, None
+
+    def _catch_up(self) -> None:
+        """Send now if a report came due while the app was down."""
+        kept, last = self._kept()
+        last = last or min((e.asked for e in kept.values()), default=None)
+        now = self._now(self._zone)
+        if last and next_report(last.astimezone(self._zone), self._at) <= now:
+            self._timer.cancel()
+            self._due = now
+            self._start(0)
 
     def _seconds_left(self) -> float:
         # In UTC: subtracting two times in one zone ignores a clock change.
@@ -148,11 +220,9 @@ class QuestionLog:
         self._timer.start()
 
 
-def _joined(first: Batch, second: Batch) -> Batch:
-    entries = first.entries + second.entries
-    return Batch(first.since, entries[:MAX_QUESTIONS], first.visits | second.visits,
-                 first.dropped + second.dropped + max(0, len(entries) - MAX_QUESTIONS))
+def _in_background(work: Callable, *args) -> None:
+    threading.Thread(target=work, args=args, daemon=True).start()
 
 
-__all__ = ["ANSWERED", "FAILED", "UNANSWERED", "Batch", "QuestionLog", "build_message",
+__all__ = ["ANSWERED", "FAILED", "UNANSWERED", "Batch", "Entry", "QuestionLog", "Store", "build_message",
            "is_unanswered", "next_report"]
