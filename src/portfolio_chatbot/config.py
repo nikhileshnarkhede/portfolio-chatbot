@@ -383,6 +383,24 @@ class FollowUp(_Base):
     questions: list[str]
 
 
+class ResumeEmailConfig(_Base):
+    """The email that carries the resume. The account's login is a secret."""
+    #: The file to attach, relative to the project root.
+    file: str
+    #: The file name the recipient sees.
+    attachment_name: str
+    #: The suggested question that starts it.
+    offer: str
+    subject: str
+    #: Lines of the message, sent as plain text.
+    body: list[str]
+    smtp_host: str = "smtp.gmail.com"
+    #: 465 connects encrypted. Any other port upgrades with STARTTLS first.
+    smtp_port: int = Field(default=465, gt=0)
+    max_per_visit: int = Field(default=2, gt=0)
+    max_per_day: int = Field(default=25, gt=0)
+
+
 class UIConfig(_Base):
     page_title: str
     page_icon: str
@@ -404,6 +422,8 @@ class UIConfig(_Base):
     greeting: str = ""
     #: Empty falls back to the starter questions that were not asked yet.
     follow_ups: list[FollowUp] = Field(default_factory=list)
+    #: None turns off emailing the resume.
+    resume_email: ResumeEmailConfig | None = None
 
 
 class JudgeConfig(_Base):

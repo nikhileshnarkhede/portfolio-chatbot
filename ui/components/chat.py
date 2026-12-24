@@ -45,10 +45,11 @@ def reset(thread_id: str) -> None:
     st.session_state.last_state = None
     st.session_state.pending_question = None
     st.session_state.turn_count = 0
+    st.session_state.resume_awaiting = False
     st.session_state.thread_id = thread_id
 
 
-def _queue_question(question: str) -> None:
+def ask_next(question: str) -> None:
     st.session_state.pending_question = question
 
 
@@ -62,10 +63,10 @@ def _question_button(label: str, question: str, key: str) -> None:
     needed two clicks.
     """
     st.button(label, key=key, width="stretch",
-              on_click=_queue_question, args=(question,))
+              on_click=ask_next, args=(question,))
 
 
-def quick_actions(cfg: AppConfig) -> None:
+def quick_actions(cfg: AppConfig, resume_offer: str | None = None) -> None:
     """Starter questions, grouped in the order an interview usually runs."""
     groups: dict[str, list] = {}
     for action in cfg.ui.quick_actions:
@@ -78,6 +79,11 @@ def quick_actions(cfg: AppConfig) -> None:
                             unsafe_allow_html=True)
             for i, action in enumerate(actions):
                 _question_button(action.label, action.question, f"starter_{g}_{i}")
+
+    if resume_offer:
+        with st.container(key="starters_resume"):
+            st.markdown('<h2 class="starter-group">Resume</h2>', unsafe_allow_html=True)
+            _question_button(resume_offer, resume_offer, "starter_resume_0")
 
 
 def follow_up_questions(cfg: AppConfig, route: str | None, asked: list[str]) -> list[str]:
@@ -96,19 +102,22 @@ def follow_up_questions(cfg: AppConfig, route: str | None, asked: list[str]) -> 
     return fresh[:FOLLOW_UPS_SHOWN]
 
 
-def next_steps(cfg: AppConfig) -> None:
+def next_steps(cfg: AppConfig, resume_offer: str | None = None) -> None:
     """Under the latest answer: where to go next, or the real person."""
     transcript = st.session_state.transcript
     if not transcript or transcript[-1]["role"] != "assistant":
         return
 
-    asked = [m["content"] for m in transcript if m["role"] == "user"]
+    # Turns about sending the resume are not questions: one of them is an address.
+    asked = [m["content"] for m in transcript if m["role"] == "user" and "kind" not in m]
     route = ((st.session_state.last_state or {}).get("route") or {}).get("rule_name")
 
     with st.container(key="next_steps"):
         for i, question in enumerate(follow_up_questions(cfg, route, asked)):
             _question_button(question, question, f"next_{len(asked)}_{i}")
-        if cfg.ui.contact.email:
+        if resume_offer:
+            _question_button(resume_offer, resume_offer, f"next_{len(asked)}_resume")
+        if cfg.ui.contact.email and asked:
             query = urlencode({
                 "subject": "A question from your AI clone",
                 "body": f'I asked your AI clone: "{asked[-1]}"\n\n',
@@ -137,9 +146,9 @@ def render_history(cfg: AppConfig) -> None:
                         else message["content"])
 
 
-def take_question(cfg: AppConfig) -> str | None:
+def take_question(cfg: AppConfig, caption: str | None = None) -> str | None:
     """Whatever the user asked this rerun: typed input or a suggested question."""
-    typed = st.chat_input(cfg.ui.caption)
+    typed = st.chat_input(caption or cfg.ui.caption)
     if typed:
         return typed
     pending = st.session_state.pending_question
@@ -262,5 +271,5 @@ def _field_rating(cfg: AppConfig, question: str, final) -> None:
                        "they never gate a release.")
 
 
-__all__ = ["init_state", "reset", "quick_actions", "follow_up_questions", "next_steps",
+__all__ = ["init_state", "reset", "ask_next", "quick_actions", "follow_up_questions", "next_steps",
            "readable", "render_history", "take_question", "answer"]

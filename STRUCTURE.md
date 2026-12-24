@@ -57,6 +57,7 @@ Blocks: `paths`, `ingestion`, `embedding`, `vectorstore`, `retrieval`, `llm`,
 | `tools/link_guard.py` | The URL allowlist, returning an audit of what it removed. |
 | `tools/retriever_tool.py` | FAISS load + filtered/MMR search + context formatting. |
 | `tools/registry.py` | Reserved for LLM tool-calling. Deliberately empty — see its docstring. |
+| `resume_mail.py` | Emails the resume file: spots the request, builds the fixed message, sends over SMTP, caps sends. No model involved. |
 | `llm/provider.py` | Groq client factory, cached. Key resolved at runtime from four sources — env, secrets.toml, `GROQ_API_KEY_FILE`, `/run/secrets/groq_api_key` — never from config. |
 | `llm/fallback.py` | The rate-limit chain, as a pure function over a callable. Harvests TTFT and token usage off the raw chunks. |
 | `prompts/loader.py` | Resolve a prompt id to a validated `PromptTemplate`. |
@@ -77,8 +78,8 @@ Blocks: `paths`, `ingestion`, `embedding`, `vectorstore`, `retrieval`, `llm`,
 ### The chatbot
 
 `app.py` (entry, path bootstrap, secrets), `styles.css` (extracted verbatim from
-the original), and `components/`: `header`, `chat`, `sidebar_controls`,
-`debug_panel`. Zero pipeline logic anywhere under here.
+the original), and `components/`: `header`, `chat`, `resume`,
+`sidebar_controls`, `debug_panel`. Zero pipeline logic anywhere under here.
 
 `chat.py` also carries the inline **field rating** control (debug mode only) —
 logged, never gated, and used as a source of new reference questions.
