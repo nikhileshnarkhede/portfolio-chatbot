@@ -62,7 +62,9 @@
       {"group": "Projects and study", "label": "Which projects have you built?", "question": "Which projects have you built?"},
       {"group": "Projects and study", "label": "What did you study?", "question": "What did you study for your degree?"}
     ],
-    "follow_ups": []
+    "follow_ups": [],
+    "_resume_email_note": "Off. To let the bot email your resume file, see docs/MAKE_YOUR_OWN.md.",
+    "resume_email": null
   },
 
   "run": {

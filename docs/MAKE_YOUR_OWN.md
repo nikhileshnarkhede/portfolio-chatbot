@@ -185,6 +185,26 @@ chatbot runs without you touching them.
 Yes, without Python. Edit `prompts/system/generic_persona.md`. Keep the
 `{chat_history}`, `{context}` and `{question}` placeholders exactly as they are.
 
+**Can the bot email my resume to a visitor?**
+Yes. It asks for an address, then sends a short message with your file attached.
+
+1. Add your resume to the repository as `data/raw/resume.pdf`. If the
+   repository is public, so is the file: leave out anything private.
+2. In `my_profile.json`, replace `"resume_email": null` with your own version of
+   the `resume_email` block in `configs/default.json`.
+3. Create a [Gmail app password](https://myaccount.google.com/apppasswords)
+   (needs 2-Step Verification) and add it to your secrets:
+
+   ```toml
+   SMTP_USER = "you@gmail.com"
+   SMTP_PASSWORD = "your 16 character app password"
+   ```
+
+4. Restart the app. The offer stays hidden until the file and both secrets exist.
+
+Sending is limited per visit, per address and per day. The counts reset when the
+app restarts. Another mail provider works too: set `smtp_host` and `smtp_port`.
+
 **Is my API key safe?**
 It is only stored in Streamlit's Secrets or in `.streamlit/secrets.toml` /
 `.env` on your machine. Those files are in `.gitignore`, so they are never

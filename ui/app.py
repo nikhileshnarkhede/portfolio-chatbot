@@ -37,7 +37,8 @@ from portfolio_chatbot.llm.provider import (  # noqa: E402
     API_KEY_FILE_ENV,
     resolve_api_key,
 )
-from ui.components import chat, debug_panel, header, sidebar_controls  # noqa: E402
+from portfolio_chatbot.resume_mail import SMTP_PASSWORD_ENV, SMTP_USER_ENV  # noqa: E402
+from ui.components import chat, debug_panel, header, resume, sidebar_controls  # noqa: E402
 
 
 def _secret(name: str, default: str | None = None) -> str | None:
@@ -72,6 +73,11 @@ def _load_secrets() -> bool:
     key = _secret(API_KEY_ENV, "") or resolve_api_key()
     if key:
         os.environ[API_KEY_ENV] = str(key).strip()
+    # Optional: the account that emails the resume.
+    for name in (SMTP_USER_ENV, SMTP_PASSWORD_ENV):
+        value = _secret(name)
+        if value:
+            os.environ[name] = str(value)
     return bool(os.environ.get(API_KEY_ENV))
 
 
@@ -188,7 +194,8 @@ def main() -> None:
     # same rerun that answers the first question rather than lingering above
     # the reply until the next interaction. `st.chat_input` is pinned to
     # the bottom of the page by Streamlit regardless of call order.
-    question = chat.take_question(cfg)
+    question = chat.take_question(
+        cfg, "Type your email address" if resume.awaiting_address() else None)
 
     # Three fixed slots. Streamlit leaves the previous run's elements on the
     # page until this run ends, so without them the old suggestions would hang
@@ -200,10 +207,23 @@ def main() -> None:
     if not question and not st.session_state.transcript:
         with first_screen.container():
             header.opening(cfg)
-            chat.quick_actions(cfg)
+            chat.quick_actions(cfg, resume.offer(cfg))
 
     with conversation:
         chat.render_history(cfg)
+
+    if question and resume.handles(cfg, question):
+        with conversation:
+            resume.reply(cfg, question)
+        # The message box was drawn before this turn. Draw it again, so it asks
+        # for the address, or for a question once the resume is on its way.
+        st.rerun()
+
+    if question and resume.awaiting_address():
+        # They moved on instead. Same reason: start over with the usual box.
+        resume.forget_request()
+        chat.ask_next(question)
+        st.rerun()
 
     if question:
         with conversation:
@@ -213,7 +233,8 @@ def main() -> None:
                 chat.answer(cfg, question, st.session_state.thread_id)
 
     with suggestions.container():
-        chat.next_steps(cfg)
+        if not resume.awaiting_address():
+            chat.next_steps(cfg, resume.offer(cfg))
 
     if st.session_state.get("show_debug", cfg.ui.show_debug):
         st.divider()

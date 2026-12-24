@@ -348,7 +348,32 @@
       {"after": ["projects"], "questions": ["How did you build this chatbot?", "Which open source projects have you published?", "What did your arXiv paper on calibration find?"]},
       {"after": ["research", "education", "presentations", "newsletter"], "questions": ["How did your research improve 3D printing?", "What did your arXiv paper on calibration find?", "Which projects have you built with LLMs?"]},
       {"after": [], "questions": ["What is your current role, and what came before it?", "Which projects have you built with LLMs?", "What would people who recommend you say about you?"]}
-    ]
+    ],
+    "_resume_email_note": "The clone asks for an address and emails the resume there. Stays hidden until `file` exists and SMTP_USER and SMTP_PASSWORD are in secrets. Never put a password in this file.",
+    "resume_email": {
+      "file": "data/raw/resume.pdf",
+      "attachment_name": "Nikhilesh_Narkhede_Resume.pdf",
+      "offer": "Can you email me your resume?",
+      "subject": "Nikhilesh Narkhede's resume",
+      "body": [
+        "Hi,",
+        "",
+        "Thanks for your interest. My resume is attached.",
+        "",
+        "In short: I'm a Machine Learning Engineer at Choir Corp with an M.S. in Data Science, based in San Jose, California. I'm open to ML engineer, AI engineer and applied ML research roles.",
+        "",
+        "To talk, just reply to this email.",
+        "",
+        "Nikhilesh Narkhede",
+        "https://nikhileshnarkhede.github.io/portfolio/",
+        "",
+        "You received this because someone entered your address in my portfolio chatbot. If that wasn't you, you can ignore it."
+      ],
+      "smtp_host": "smtp.gmail.com",
+      "smtp_port": 465,
+      "max_per_visit": 2,
+      "max_per_day": 25
+    }
   },
 
   "eval": {
