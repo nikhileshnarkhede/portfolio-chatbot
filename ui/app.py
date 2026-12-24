@@ -31,6 +31,7 @@ for _path in (str(_ROOT), str(_ROOT / "src")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+from portfolio_chatbot.call_booking import SCRIPT_KEY_ENV, SCRIPT_URL_ENV  # noqa: E402
 from portfolio_chatbot.config import load_config  # noqa: E402
 from portfolio_chatbot.llm.provider import (  # noqa: E402
     API_KEY_ENV,
@@ -81,8 +82,8 @@ def _load_secrets() -> bool:
     key = _secret(API_KEY_ENV, "") or resolve_api_key()
     if key:
         os.environ[API_KEY_ENV] = str(key).strip()
-    # Optional: the account that emails the resume and the question report.
-    for name in (SMTP_USER_ENV, SMTP_PASSWORD_ENV):
+    # Optional: the account that sends email, and the script that books calls.
+    for name in (SMTP_USER_ENV, SMTP_PASSWORD_ENV, SCRIPT_URL_ENV, SCRIPT_KEY_ENV):
         value = _secret(name)
         if value:
             os.environ[name] = str(value)
@@ -203,7 +204,7 @@ def main() -> None:
     # the reply until the next interaction. `st.chat_input` is pinned to
     # the bottom of the page by Streamlit regardless of call order.
     question = chat.take_question(
-        cfg, "Type your email address" if resume.awaiting_address() else None)
+        cfg, "Type your email address" if resume.awaiting_address() else booking.caption())
 
     # Three fixed slots. Streamlit leaves the previous run's elements on the
     # page until this run ends, so without them the old suggestions would hang
@@ -221,6 +222,7 @@ def main() -> None:
         chat.render_history(cfg)
 
     if question and resume.handles(cfg, question):
+        booking.forget()
         with conversation:
             resume.reply(cfg, question)
         # The message box was drawn before this turn. Draw it again, so it asks
@@ -236,7 +238,14 @@ def main() -> None:
     if question and booking.handles(cfg, question):
         with conversation:
             booking.reply(cfg, question)
-    elif question:
+        st.rerun()   # the message box asks for something else now
+
+    if question and booking.in_progress():
+        booking.forget()
+        chat.ask_next(question)
+        st.rerun()
+
+    if question:
         with conversation:
             if not has_key:
                 _missing_key_notice()
@@ -244,7 +253,9 @@ def main() -> None:
                 chat.answer(cfg, question, st.session_state.thread_id)
 
     with suggestions.container():
-        if not resume.awaiting_address():
+        if booking.in_progress():
+            chat.replies(booking.options())
+        elif not resume.awaiting_address():
             chat.next_steps(cfg, resume.offer(cfg))
 
     if st.session_state.get("show_debug", cfg.ui.show_debug):

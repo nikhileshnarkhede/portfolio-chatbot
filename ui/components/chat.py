@@ -48,6 +48,7 @@ def reset(thread_id: str) -> None:
     st.session_state.pending_question = None
     st.session_state.turn_count = 0
     st.session_state.resume_awaiting = False
+    st.session_state.booking = None
     st.session_state.thread_id = thread_id
 
 
@@ -130,6 +131,14 @@ def next_steps(cfg: AppConfig, resume_offer: str | None = None) -> None:
                         f'<a href="{href}">Email this question</a>'
                         f'{call and " or "}{call}</p>',
                         unsafe_allow_html=True)
+
+
+def replies(options: list[str]) -> None:
+    """Suggested replies while the clone waits for something other than a question."""
+    turn = len(st.session_state.transcript)
+    with st.container(key="next_steps"):
+        for i, option in enumerate(options):
+            _question_button(option, option, f"reply_{turn}_{i}")
 
 
 def readable(answer: str) -> str:
@@ -298,4 +307,4 @@ def _field_rating(cfg: AppConfig, question: str, final) -> None:
 
 
 __all__ = ["init_state", "reset", "ask_next", "quick_actions", "follow_up_questions", "next_steps",
-           "readable", "render_history", "take_question", "answer"]
+           "readable", "render_history", "replies", "take_question", "answer"]

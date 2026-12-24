@@ -212,6 +212,28 @@ free times. Then replace `"booking": null` in `my_profile.json` with your own
 version of the `booking` block in `configs/default.json`, with your page's link
 as `url`.
 
+**Can the bot book the call itself, in the chat?**
+Yes, in Google Calendar, for free. A small script in your own Google account
+checks when you're free and adds the call. The chatbot never sees your events.
+
+1. Go to [script.google.com](https://script.google.com) and make a new project.
+   In Project Settings, turn on **Show "appsscript.json" manifest file**.
+2. Replace both files with the ones in `integrations/google-calendar/`. Set your
+   own `timeZone` in `appsscript.json`, and your title and hours in `Code.gs`.
+3. Choose `setup` in the toolbar and click **Run**. Google asks you to allow
+   access. It warns that the app isn't verified, because you just wrote it.
+4. Click **Deploy**, **New deployment**, **Web app**, then **Deploy**. Copy the
+   web app URL, and the key that `setup` printed, into your secrets:
+
+   ```toml
+   BOOKING_SCRIPT_URL = "https://script.google.com/macros/s/.../exec"
+   BOOKING_SCRIPT_KEY = "the key that setup printed"
+   ```
+
+Keep the key private: anyone with both values can see your free times and book
+calls. To change it, delete `KEY` under Script Properties and run `setup` again.
+Without these secrets the bot gives your booking link instead.
+
 **Can I see what visitors ask?**
 Yes, by email. Set up `SMTP_USER` and `SMTP_PASSWORD` as above, then replace
 `"question_report": null` with your own version of the `question_report` block
