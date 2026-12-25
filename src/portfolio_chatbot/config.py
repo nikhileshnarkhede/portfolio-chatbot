@@ -158,6 +158,9 @@ class RouteRule(_Base):
     name: str
     keywords: list[str]
     types: list[str]
+    #: Name of an `<answer>` in the resume. It is given word for word, without
+    #: the model, because the owner wrote it and a retelling adds things.
+    answer: str | None = None
 
 
 class RoutingConfig(_Base):
@@ -226,11 +229,24 @@ class ContextConfig(_Base):
         return v
 
 
+class JobMatchRetrievalConfig(_Base):
+    """Evidence for a job: each requirement is searched on its own."""
+    types: list[str] = Field(min_length=1)
+    #: Best chunks taken per requirement, before duplicates are dropped.
+    per_need: int = Field(gt=0)
+    #: Searched for every job, so a listed skill is not called missing.
+    always: list[str] = Field(default_factory=list)
+    #: Words in a later question that mean the job, which then brings the same
+    #: evidence as the match did.
+    later: list[str] = Field(default_factory=list)
+
+
 class RetrievalConfig(_Base):
     routing: RoutingConfig
     query_expansion: QueryExpansionConfig
     filtered: FilteredRetrievalConfig
     mmr: MMRConfig
+    job_match: JobMatchRetrievalConfig
     context: ContextConfig
 
 
@@ -246,12 +262,26 @@ class LLMConfig(_Base):
     temperature: float = Field(ge=0.0, le=2.0)
     max_tokens: int | None = None
     top_p: float = Field(ge=0.0, le=1.0)
+    #: Routes answered with the `facts` prompt, as a job match is, by this model.
+    careful_routes: list[str] = Field(default_factory=list)
+    careful_model: str | None = None
+    #: How long a gpt-oss model thinks first. None leaves it to the provider.
+    reasoning_effort: Literal["low", "medium", "high"] | None = None
+    #: The same, for a job match and the careful routes.
+    careful_reasoning_effort: Literal["low", "medium", "high"] | None = None
+    careful_temperature: float = Field(default=0.0, ge=0.0, le=2.0)
     streaming: bool
     request_timeout: int = Field(gt=0)
     max_retries: int = Field(ge=0)
     fallback_on_rate_limit: bool
     remember_working_model: bool
     pricing: dict[str, ModelPricing] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _careful_model_is_in_the_chain(self) -> "LLMConfig":
+        if self.careful_model and self.careful_model not in self.model_chain:
+            raise ValueError(f"careful_model {self.careful_model!r} is not in model_chain")
+        return self
 
     @property
     def primary_model(self) -> str:
@@ -286,6 +316,8 @@ class PromptsConfig(_Base):
     system: str
     query_expansion: str
     summarizer: str
+    job_match: str
+    facts: str
 
 
 class MemoryConfig(_Base):
@@ -324,8 +356,17 @@ class URLAllowlistConfig(_Base):
         return frozenset(self.urls)
 
 
+class PrivateTopic(_Base):
+    """Something the owner only discusses in person."""
+    words: list[str] = Field(min_length=1)
+    reply: str = Field(min_length=1)
+    #: Added under a job match when the posting mentioned this topic.
+    in_job: str = ""
+
+
 class SafetyConfig(_Base):
     url_allowlist: URLAllowlistConfig
+    private_topics: list[PrivateTopic] = Field(default_factory=list)
     refusal_message: str
 
 
@@ -410,6 +451,21 @@ class BookingConfig(_Base):
     reply: str
 
 
+class JobMatchConfig(_Base):
+    """The clone asks what the visitor is hiring for. Texts it uses for that."""
+    #: Heading and button on the first screen.
+    group: str
+    offer: str
+    ask_position: str
+    #: Asked when they gave only a title.
+    ask_priority: str
+    skip: str
+    just_looking: str
+    just_looking_reply: str
+    #: How much of a pasted job description is read.
+    max_chars: int = Field(gt=0)
+
+
 class QuestionReportConfig(_Base):
     """The email that tells the owner what was asked. Uses the SMTP secrets."""
     #: Every day at this time, 24-hour clock. The app has to be awake then.
@@ -445,6 +501,8 @@ class UIConfig(_Base):
     #: None turns off emailing the resume.
     resume_email: ResumeEmailConfig | None = None
     booking: BookingConfig | None = None
+    #: None never asks about a job.
+    job_match: JobMatchConfig | None = None
     #: None keeps no record of what visitors ask.
     question_report: QuestionReportConfig | None = None
     #: Links under an answer to the projects, papers and certificates it names.

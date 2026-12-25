@@ -27,13 +27,13 @@
         "profile_summary", "career_objective", "about", "education",
         "experience", "projects", "research", "skills", "certifications",
         "newsletter", "conference_presentations", "leadership_volunteering",
-        "recommendations"
+        "recommendations", "interview_answers"
       ],
       "item_tags": [
         "entry", "project", "institution",
         "research_project", "publication_item", "publication",
         "skill_category", "certification_group",
-        "presentation", "role", "recommendation"
+        "presentation", "role", "recommendation", "answer"
       ],
       "type_map": {
         "entry": "experience",
@@ -46,7 +46,8 @@
         "certification_group": "certification_group",
         "presentation": "presentation",
         "role": "leadership_role",
-        "recommendation": "recommendation"
+        "recommendation": "recommendation",
+        "answer": "interview"
       },
       "emit_section_intro": true,
       "strip_html_comments": true,
@@ -86,9 +87,62 @@
       "route_on": "raw_question",
       "routes": [
         {
+          "name": "interview",
+          "keywords": ["hardest", "toughest", "most difficult", "biggest challenge"],
+          "types": ["interview"],
+          "answer": "Hardest technical problem"
+        },
+        {
+          "name": "interview",
+          "keywords": ["you fail", "you failed", "a failure", "a mistake", "your mistake", "mistake you", "went wrong", "go wrong for you"],
+          "types": ["interview"],
+          "answer": "A failure and what I learned"
+        },
+        {
+          "name": "interview",
+          "keywords": ["disagree", "conflict with", "handle conflict", "a conflict"],
+          "types": ["interview"],
+          "answer": "Handling disagreement"
+        },
+        {
+          "name": "interview",
+          "keywords": ["proud"],
+          "types": ["interview"],
+          "answer": "Proudest project"
+        },
+        {
+          "name": "interview",
+          "keywords": ["from mechanical", "mechanical to", "mechanical engineering to", "switch to machine", "get into machine", "interested in machine"],
+          "types": ["interview"],
+          "answer": "From mechanical engineering to machine learning"
+        },
+        {
+          "name": "interview",
+          "keywords": ["relocat", "start date", "can you start", "could you start", "available to start", "how soon", "salary", "compensation", "pay expect"],
+          "types": ["interview"],
+          "answer": "Start date, relocation and salary"
+        },
+        {
+          "name": "interview",
+          "keywords": ["job title", "looking for next", "are you looking for", "what kind of role", "type of role", "kind of job", "roles are you"],
+          "types": ["interview"],
+          "answer": "What I am looking for"
+        },
+        {
+          "name": "interview",
+          "keywords": ["about yourself", "introduce yourself"],
+          "types": ["interview"],
+          "answer": "About me"
+        },
+        {
           "name": "current_role",
-          "keywords": ["current job", "current role", "current company", "currently working",
-                       "where do you work", "where are you working", "choir", "sentrix", "uptimepowr"],
+          "keywords": ["where do you work", "where are you working", "choir", "sentrix", "uptimepowr"],
+          "types": ["experience"],
+          "answer": "Where I work now"
+        },
+        {
+          "name": "current_role",
+          "keywords": ["current job", "current role", "current company", "currently working"],
           "types": ["experience"]
         },
         {
@@ -184,8 +238,15 @@
       "lambda_mult": 0.6
     },
 
+    "job_match": {
+      "types": ["experience", "project", "research_project", "publication", "skills", "education", "leadership_role"],
+      "per_need": 4,
+      "always": ["Programming languages, databases and core toolkit", "MLOps, deployment, Docker, CI/CD and cloud", "Mentoring students as a technical advisor"],
+      "later": ["this job", "this role", "the job", "the role", "this position", "the position", "your job", "our job", "our role", "our team"]
+    },
+
     "context": {
-      "max_context_chars": 8000,
+      "max_context_chars": 12000,
       "section_template": "[Section {i}]\n{content}",
       "joiner": "\n\n",
       "empty_message": "No relevant information found."
@@ -201,6 +262,13 @@
       "groq/compound-mini"
     ],
     "temperature": 0.3,
+    "_careful_note": "A job match, and questions on these routes, are what a recruiter acts on. The larger model starts there, with the stricter prompts.facts. The rest of the chain is still the fallback.",
+    "careful_routes": ["job", "current_role", "experience"],
+    "careful_model": "openai/gpt-oss-120b",
+    "careful_temperature": 0.0,
+    "_reasoning_effort_note": "Applies to gpt-oss models. At the default effort a job match once spent all 3,072 output tokens thinking and returned nothing.",
+    "reasoning_effort": null,
+    "careful_reasoning_effort": "low",
     "max_tokens": null,
     "top_p": 1.0,
     "streaming": true,
@@ -214,9 +282,11 @@
   },
 
   "prompts": {
-    "system": "system.v1_persona",
+    "system": "system.v3_persona",
     "query_expansion": "query_expansion.v1",
-    "summarizer": "summarizer.v1"
+    "summarizer": "summarizer.v1",
+    "job_match": "job_match.v1",
+    "facts": "facts.v1"
   },
 
   "memory": {
@@ -287,6 +357,17 @@
         "https://arxiv.org/abs/2612.00235"
       ]
     },
+    "_private_topics_note": "Questions I answer in person. They get this fixed reply and never reach the model, which would otherwise guess. Sentences about them are cut from a pasted job description, and `in_job` is added under the match so the recruiter knows. `*` ends a word stem.",
+    "private_topics": [
+      {
+        "words": ["visa*", "sponsor*", "h1b", "h 1b", "green card*", "stem opt", "opt extension", "on opt", "cpt",
+                  "work permit*", "work authori*", "authori* to work", "legally authori*", "citizen*",
+                  "immigration", "permanent resident*", "paperwork", "right to work", "eligib* to work",
+                  "stay in the us", "stay in the usa", "stay in the country", "stay in america", "keep you here"],
+        "reply": "That's something I'd rather talk through in person than have my AI clone answer. Book a call or email me, and we can cover it directly.",
+        "in_job": "This job also mentions work authorization. I'd rather talk about that in person."
+      }
+    ],
     "refusal_message": "That's a great question! I don't have that detail here right now, but I'd love to chat about it directly - feel free to reach out!"
   },
 
@@ -307,8 +388,8 @@
     "page_icon": "N",
     "heading": "Interview my AI clone",
     "tagline": "Data Science Researcher & ML/DL Engineer",
-    "greeting": "Hi, I'm Nikhilesh's AI clone. I answer in first person, from the real resume, projects and papers. If something isn't in there I'll say so, and you can email the real me.",
-    "caption": "Ask my AI clone a question",
+    "greeting": "Hi, I'm Nikhilesh's AI clone. I answer from the real resume, projects and papers, and I say so when something isn't there. Are you hiring? Tell me the position or paste the job description.",
+    "caption": "Type a position or a question",
     "assistant_avatar": "https://nikhileshnarkhede.github.io/portfolio/Image/chatbot-icon.jpeg",
     "portfolio_url": "https://nikhileshnarkhede.github.io/portfolio/",
     "_stream_delay_note": "Seconds slept per streamed chunk, to pace the typewriter effect. Groq streams token-by-token, so this is a PER-TOKEN cost: multiply by the answer length to get the delay you are adding. A typical answer here is 200-350 tokens, so 0.012 spends about 2.5-4s typing it out, 0.025 spends 5-9s, and 0.0 dumps the whole answer as fast as it arrives. Tune it against the length you actually get, not against how it feels on a one-line reply.",
@@ -342,7 +423,20 @@
       {"group": "Projects and papers", "label": "Which projects have you built with LLMs?", "question": "Which projects have you built with LLMs?"},
       {"group": "Projects and papers", "label": "What did your arXiv paper on calibration find?", "question": "What did your arXiv paper on calibration find?"}
     ],
+    "_job_match_note": "The clone asks about the job, then shows where the resume fits it and where it doesn't. null turns it off.",
+    "job_match": {
+      "group": "Hiring?",
+      "offer": "See how I fit your role",
+      "ask_position": "Happy to. What position are you hiring for? You can type the title or paste the whole job description.",
+      "ask_priority": "Thanks. What matters most for this role? A few skills or tasks are enough.",
+      "skip": "Skip, just show the match",
+      "just_looking": "Just looking",
+      "just_looking_reply": "No problem, look around. Ask me anything about my work.",
+      "max_chars": 6000
+    },
     "follow_ups": [
+      {"after": ["job_match"], "questions": ["What is the hardest technical problem you have solved?", "When can you start, and would you relocate?", "Which project are you proudest of?"]},
+      {"after": ["interview"], "questions": ["Why did you move from mechanical engineering to machine learning?", "Tell me about a time something went wrong.", "Which project are you proudest of?"]},
       {"after": ["current_role", "experience"], "questions": ["What did you do in your internships?", "What would people who recommend you say about you?", "Which open source projects have you published?"]},
       {"after": ["skills", "certifications"], "questions": ["Which projects have you built with LLMs?", "How did you build this chatbot?", "Which certifications do you hold in generative AI?"]},
       {"after": ["projects"], "questions": ["How did you build this chatbot?", "Which open source projects have you published?", "What did your arXiv paper on calibration find?"]},

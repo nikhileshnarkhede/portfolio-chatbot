@@ -44,6 +44,7 @@ from ui.components import (  # noqa: E402
     chat,
     debug_panel,
     header,
+    job,
     report,
     resume,
     sidebar_controls,
@@ -205,7 +206,8 @@ def main() -> None:
     # the reply until the next interaction. `st.chat_input` is pinned to
     # the bottom of the page by Streamlit regardless of call order.
     question = chat.take_question(
-        cfg, "Type your email address" if resume.awaiting_address() else booking.caption())
+        cfg, "Type your email address" if resume.awaiting_address()
+        else job.caption() or booking.caption())
 
     # Three fixed slots. Streamlit leaves the previous run's elements on the
     # page until this run ends, so without them the old suggestions would hang
@@ -221,6 +223,26 @@ def main() -> None:
 
     with conversation:
         chat.render_history(cfg)
+
+    # First, because a pasted job description can mention a resume or a call.
+    if question and job.handles(cfg, question):
+        resume.forget_request()
+        booking.forget()
+        with conversation:
+            described = job.reply(cfg, question)
+            if described and has_key:
+                chat.answer(cfg, question, st.session_state.thread_id, job=described)
+        if has_key or not described:
+            st.rerun()   # the message box asks for something else now
+        with conversation:
+            _missing_key_notice()
+        return
+
+    if question and job.in_progress():
+        # They moved on instead.
+        job.forget()
+        chat.ask_next(question)
+        st.rerun()
 
     if question and resume.handles(cfg, question):
         booking.forget()
@@ -254,7 +276,9 @@ def main() -> None:
                 chat.answer(cfg, question, st.session_state.thread_id)
 
     with suggestions.container():
-        if booking.in_progress():
+        if job.in_progress():
+            chat.replies(job.options(cfg))
+        elif booking.in_progress():
             chat.replies(booking.options())
         elif not resume.awaiting_address():
             chat.next_steps(cfg, resume.offer(cfg))

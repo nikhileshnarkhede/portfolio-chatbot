@@ -12,11 +12,28 @@ separate is the whole reason both fields exist in the state.
 
 from __future__ import annotations
 
+import re
 import time
+
+from langchain_core.documents import Document
 from langchain_core.runnables import RunnableConfig
+from .. import job_posting
 from ..state import GraphState
 from ..tools import retriever_tool
 from . import app_config
+
+
+_MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+_DATE = re.compile(r"(?:([a-z]{3})[a-z]*\s+)?(\d{4})")
+
+
+def _ended(doc: Document) -> tuple[int, int, int, int]:
+    """End, then start, of the job a chunk describes. No period sorts last."""
+    period = str(doc.metadata.get("period") or "").lower()
+    dates = [(int(y), _MONTHS.index(m) if m in _MONTHS else 0) for m, y in _DATE.findall(period)]
+    if not dates:
+        return (0, 0, 0, 0)
+    return (*((9999, 0) if "present" in period else dates[-1]), *dates[0])
 
 
 def retrieve(state: GraphState, config: RunnableConfig) -> dict:
@@ -27,7 +44,14 @@ def retrieve(state: GraphState, config: RunnableConfig) -> dict:
     route = state.get("route") or {}
     chunk_types = list(route.get("chunk_types") or [])
 
-    docs, mode = retriever_tool.search(cfg, search_text, chunk_types)
+    if route.get("rule_name") in ("job_match", "job"):
+        needs = [*job_posting.needs(state["job"]), *cfg.retrieval.job_match.always]
+        docs, mode = retriever_tool.search_each(cfg, needs, chunk_types)
+    else:
+        docs, mode = retriever_tool.search(cfg, search_text, chunk_types)
+        if route.get("rule_name") == "current_role":
+            # "What came before it?" is about dates, which a search can't rank.
+            docs = sorted(sorted(docs, key=lambda d: d.metadata.get("part", 0)), key=_ended, reverse=True)
     context, truncated = retriever_tool.format_context(docs, cfg)
 
     note = f"{len(docs)} docs via {mode}"

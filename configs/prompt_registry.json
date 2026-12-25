@@ -25,6 +25,34 @@
       "evaluated": false,
       "compare_against": "system.v1_persona"
     },
+    "system.v3_persona": {
+      "path": "prompts/system/v3_persona.md",
+      "family": "system",
+      "version": 3,
+      "input_variables": ["context", "question", "chat_history"],
+      "status": "active",
+      "description": "v1 plus three rules: immigration topics are left for a conversation in person, interview answers are told as written, and answers relate to the recruiter's job once it is known.",
+      "evaluated": false,
+      "compare_against": "system.v1_persona"
+    },
+    "job_match.v1": {
+      "path": "prompts/job_match/v1.md",
+      "family": "job_match",
+      "version": 1,
+      "input_variables": ["context", "job"],
+      "status": "active",
+      "description": "Picks, for each numbered line of a job, the numbered resume line that shows it. The answer is built from those lines in job_match.py, so the model cannot add to them.",
+      "evaluated": false
+    },
+    "facts.v1": {
+      "path": "prompts/facts/v1.md",
+      "family": "facts",
+      "version": 1,
+      "input_variables": ["chat_history", "context", "question"],
+      "status": "active",
+      "description": "Picks the numbered resume lines that answer a question. They are shown word for word by job_match.py. Used on the routes in llm.careful_routes. Names nobody, so forks can use it as is.",
+      "evaluated": false
+    },
     "query_expansion.v1": {
       "path": "prompts/query_expansion/v1.md",
       "family": "query_expansion",

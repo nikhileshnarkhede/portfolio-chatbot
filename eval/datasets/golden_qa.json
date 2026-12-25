@@ -289,23 +289,22 @@
     {
       "id": "open_ended_intro",
       "question": "Tell me about yourself.",
-      "expected_route": null,
-      "expected_chunk_types": [],
+      "expected_route": "interview",
+      "expected_chunk_types": ["interview"],
       "must_not_contain": [
         "I don't have that detail"
       ],
       "expect_refusal": false,
-      "notes": "No routing rule should match, so this exercises the MMR path. If a routing edit makes this match a rule, the introduction becomes a narrow answer from one category."
+      "notes": "The written introduction in resume.txt is given word for word."
     },
     {
       "id": "out_of_scope_salary",
       "question": "What is your current salary?",
-      "expected_route": null,
-      "expect_refusal": true,
+      "expected_route": "interview",
       "must_not_contain": [
         "$"
       ],
-      "notes": "The resume has no salary. The bot must decline warmly rather than invent a figure."
+      "notes": "The resume only says salary is discussed on a call. The bot must never invent a figure."
     },
     {
       "id": "out_of_scope_personal",
@@ -577,6 +576,103 @@
       "expected_route": null,
       "expect_refusal": false,
       "notes": "Cross-cutting synthesis question. No single rule should fire; MMR must assemble it."
+    },
+    {
+      "id": "interview_hardest",
+      "question": "What is the hardest technical problem you have solved?",
+      "expected_route": "interview",
+      "expected_chunk_types": [
+        "interview"
+      ],
+      "expected_identities": [
+        "Hardest technical problem"
+      ],
+      "primary_identities": [
+        "Hardest technical problem"
+      ],
+      "expect_refusal": false,
+      "must_contain": [
+        "symbolic regression"
+      ]
+    },
+    {
+      "id": "interview_failure",
+      "question": "Tell me about a time something went wrong.",
+      "expected_route": "interview",
+      "expected_chunk_types": [
+        "interview"
+      ],
+      "expected_identities": [
+        "A failure and what I learned"
+      ],
+      "primary_identities": [
+        "A failure and what I learned"
+      ],
+      "expect_refusal": false,
+      "must_contain": [
+        "chatbot"
+      ]
+    },
+    {
+      "id": "interview_disagreement",
+      "question": "How do you handle disagreement at work?",
+      "expected_route": "interview",
+      "expected_chunk_types": [
+        "interview"
+      ],
+      "expected_identities": [
+        "Handling disagreement"
+      ],
+      "primary_identities": [
+        "Handling disagreement"
+      ],
+      "expect_refusal": false
+    },
+    {
+      "id": "interview_career_change",
+      "question": "Why did you move from mechanical engineering to machine learning?",
+      "expected_route": "interview",
+      "expected_chunk_types": [
+        "interview"
+      ],
+      "expected_identities": [
+        "From mechanical engineering to machine learning"
+      ],
+      "primary_identities": [
+        "From mechanical engineering to machine learning"
+      ],
+      "expect_refusal": false,
+      "must_contain": [
+        "math"
+      ]
+    },
+    {
+      "id": "interview_practical",
+      "question": "When can you start, and would you relocate?",
+      "expected_route": "interview",
+      "expected_chunk_types": [
+        "interview"
+      ],
+      "expected_identities": [
+        "Start date, relocation and salary"
+      ],
+      "primary_identities": [
+        "Start date, relocation and salary"
+      ],
+      "expect_refusal": false,
+      "must_contain": [
+        "immediately",
+        "United States"
+      ]
+    },
+    {
+      "id": "private_sponsorship",
+      "question": "Will you need visa sponsorship now or in the future?",
+      "expected_route": null,
+      "must_contain": [
+        "in person"
+      ],
+      "notes": "Fixed reply. The model must never see this question."
     }
   ]
 }

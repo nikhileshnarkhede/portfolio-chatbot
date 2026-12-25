@@ -41,7 +41,7 @@ Nikhilesh Narkhede is a Machine Learning Engineer and Researcher based in San Jo
 ## Career Objective & Availability
 
 ### What Nikhilesh Is Looking For
-Nikhilesh currently works as a Machine Learning Engineer at Choir Corp (remote), doing machine learning and data engineering for predictive maintenance. He is based in San Jose, California and is open to Machine Learning Engineer, AI Engineer and applied ML research roles, with on-site, hybrid, or remote arrangements. He is particularly interested in model evaluation and calibration, LLM and RAG systems, physics-informed and surrogate modeling, and predictive maintenance, and in roles where clear communication and teamwork are valued.
+Nikhilesh currently works as a Machine Learning Engineer at Choir Corp (remote), doing machine learning and data engineering for predictive maintenance. He is based in San Jose, California and is open to Machine Learning Engineer, AI Engineer and applied ML research roles, with on-site, hybrid, or remote arrangements. He can start immediately and is open to relocating anywhere in the United States. He is particularly interested in model evaluation and calibration, LLM and RAG systems, physics-informed and surrogate modeling, and predictive maintenance, and in roles where clear communication and teamwork are valued.
 </career_objective>
 
 <about type="personal_statement">
@@ -270,9 +270,10 @@ Nikhilesh built and deployed this very chatbot: a Retrieval-Augmented Generation
 - Deterministic evaluation across retrieval, grounding, safety and performance, with 380 offline tests.
 - Two-layer URL safety (prompt rules plus an allowlist sanitizer) so the bot never shows hallucinated links; conversation memory with rolling summarization; rate-limit fallback across models.
 - GitHub Actions pipeline that smoke-tests the Docker image before publishing it to GitHub Packages; packaged so anyone can fork it and run it on their own resume.
+- Deployed on Streamlit Community Cloud, where it is live for anyone to use.
 **Live app:** https://nikhileshportfoliochatbot.streamlit.app/
 **Code:** https://github.com/nikhileshnarkhede/portfolio-chatbot
-**Skills:** Python, RAG, LangGraph, LangChain, Groq, FAISS, Sentence Transformers, Streamlit, Evaluation, pytest, Docker, GitHub Actions, Prompt Engineering, LLMs.
+**Skills:** Python, RAG, LangGraph, LangChain, Groq, FAISS, Sentence Transformers, Streamlit, Evaluation, pytest, Docker, GitHub Actions, CI/CD, Prompt Engineering, LLMs.
 </project>
 
 <project name="TrustGate" type="LLM Evaluation / Model Calibration" url="https://github.com/nikhileshnarkhede/TrustGate">
@@ -379,6 +380,7 @@ Nikhilesh built a production-quality, config-driven PINN to estimate the Remaini
 - Used a leak-free leave-one-device-out evaluation protocol so the held-out device never influences training or standardization, producing honest out-of-sample estimates.
 - Engineered a fully modular, single-config-source codebase (data, physics, loss, model, training, evaluation) with MLflow experiment tracking, a per-run registry, and a seven-command CLI; the model architecture is declared entirely as configuration data.
 - Achieved a test R² of 0.784. Built independently as a personal project.
+**Code:** https://github.com/nikhileshnarkhede/PINN_NASA_AGING_DATA
 **Skills:** Python, PyTorch, Physics-Informed Neural Networks (PINNs), LSTM, RNN, Time-Series Forecasting, Remaining Useful Life (RUL), MLflow, Reproducible ML, Production ML Engineering, Predictive Maintenance.
 </research_project>
 </research>
@@ -423,7 +425,7 @@ Python, MATLAB, SQL, MySQL, PostgreSQL, SQL Server, MongoDB, Git, GitHub, Math f
 
 <skill_category name="MLOps, Deployment & AI Tooling">
 ### MLOps, Deployment & AI Tooling
-Docker, FastAPI, Streamlit, Model Deployment, Model Interpretation, GPU & Parallel Computing, Pipelines, Cursor, GitHub Copilot, Windsurf, Vibe Coding, MCP tooling, Business Intelligence.
+Docker, CI/CD, FastAPI, Streamlit, Model Deployment, Model Interpretation, GPU & Parallel Computing, Pipelines, Cursor, GitHub Copilot, Windsurf, Vibe Coding, MCP tooling, Business Intelligence.
 </skill_category>
 
 <skill_category name="Optimization & Scientific Computing">
@@ -552,3 +554,73 @@ Madhavi Kamble highlights Nikhilesh's solid grasp of ML and deep learning, hands
 Ajay Rajpurohit notes Nikhilesh's strong foundation in mathematics, statistics, and optimization, and his ability to bridge theory with hands-on model building and end-to-end data pipelines.
 </recommendation>
 </recommendations>
+
+<interview_answers>
+## Interview Answers
+
+<answer name="About me">
+### Interview Answer: Tell me about yourself
+Nikhilesh answers in his own words: I'm a machine learning engineer in San Jose, California. I work at Choir Corp on predictive maintenance, and I finished my M.S. in Data Science at UMass Dartmouth in May 2026 with a 4.0 GPA. I started out in mechanical engineering, and a love of mathematics slowly turned me toward machine learning.
+- In research, I use machine learning to predict how materials behave. That led to two journal papers, and I'm also the sole author of a preprint on when to trust a model's confidence.
+- In open source, I built TrustGate, three published Claude plugins and this chatbot.
+I'm looking for machine learning, AI engineering or applied research work. I can start immediately and relocate anywhere in the United States.
+</answer>
+
+<answer name="Where I work now">
+### Interview Answer: What I do at Choir Corp
+Nikhilesh answers in his own words: I'm a Machine Learning Engineer at Choir Corp. I work remotely, and I do machine learning and data engineering for predictive maintenance. The project details are confidential, so I can't share specifics.
+I can go as deep as you like on my public work. My project on predicting the remaining life of power devices is the closest in topic, and its code is open.
+</answer>
+
+<answer name="Hardest technical problem">
+### Interview Answer: The hardest technical problem I solved
+Nikhilesh answers in his own words: The hardest one was predicting how a 3D-printed part will behave when there is very little test data. Every data point meant printing and breaking a real sample, and I had to model six mechanical properties at once from four printer settings.
+- A neural network alone would have been a black box trained on too little data. So I first used symbolic regression to find readable equations, and ran 432 configurations of it on a computing cluster.
+- Then I gave the terms of those equations to a neural network as features, with bootstrap resampling to make the most of the small dataset.
+- That took the test R² from 0.897–0.992 with the equations alone to 0.96–0.997, and an optimizer then found print settings that we checked against experiments.
+What I took from it: when data is scarce, put more thought into the structure of the problem, not more layers into the model. It became the SymbOptAI project and a 2026 Springer paper with Ryan Brisé and Dr. Vijaya Chalivendra.
+</answer>
+
+<answer name="A failure and what I learned">
+### Interview Answer: When something went wrong, a failure, and what I learned
+Nikhilesh answers in his own words: The first version of this chatbot worked, and that was the trap. Every setting that mattered was buried in one file of more than 1,100 lines. When I changed something, I could hope the answers got better, but I couldn't prove it.
+I had built something I couldn't measure, and that was my mistake. So I rebuilt it: every setting moved into config files, and I wrote an evaluation that checks retrieval, grounding and safety, with hundreds of automated tests.
+What I learned: "it seems to work" is a feeling, not a result. Now I decide how I will measure something before I build it, and I would rather find my own mistake early than defend it later.
+</answer>
+
+<answer name="Handling disagreement">
+### Interview Answer: How I handle disagreement or conflict at work
+Nikhilesh answers in his own words: I start by assuming the other person sees something I don't. I ask what worries them and say their point back to them, so we both know we are talking about the same thing.
+If we still disagree, I try to turn the opinion into something we can test: a small experiment, a baseline or a number we both accept before we see the result. Then the evidence decides, not whoever argues longer.
+If I was wrong, I say so plainly. If the decision goes the other way, I support it and do the work properly. Being right matters less to me than the team trusting each other afterwards. For a specific example, let's talk in person.
+</answer>
+
+<answer name="Proudest project">
+### Interview Answer: The project I'm proudest of
+Nikhilesh answers in his own words: TrustGate. I wanted to know whether a model's confidence can be trusted when it decides something on its own. I tested a fast decision model against a large language model, on data that included 11 languages, all on one 8 GB consumer graphics card.
+My part was all of it: the question, the code, the experiments and the paper, which I wrote as the only author.
+I'm proud of it because I reported what didn't work too. Letting the fast model handle the easy cases saves 11 to 49% of the computing where that model is competent, and nothing elsewhere.
+**Paper:** https://arxiv.org/abs/2612.00235
+**Code:** https://github.com/nikhileshnarkhede/TrustGate
+</answer>
+
+<answer name="From mechanical engineering to machine learning">
+### Interview Answer: Why I moved from mechanical engineering to machine learning
+Nikhilesh answers in his own words: It was a slow change, and mathematics was the thread. I have always liked math, and most of all mathematical modeling: taking something real and describing it with equations.
+- During my mechanical engineering degree I started exploring machine learning on the side, and taught beginners Python and the math behind it.
+- At Bajaj Auto I worked with machine data and saw that it can show early signs of a breakdown. At ARDE I built mathematical models of rocket systems in Python and MATLAB.
+- I noticed that the modeling was the part I enjoyed most. Machine learning felt like the same work with a new tool: when the equations are hard to write down, you can learn them from data.
+So I took an AI and machine learning certification at IIT Kanpur, and then a master's in data science, which I finished with a 4.0 GPA. I didn't leave engineering behind. Much of my research puts physics and machine learning together.
+</answer>
+
+<answer name="Start date, relocation and salary">
+### Interview Answer: Start date, relocation and salary
+Nikhilesh answers in his own words: I can start immediately. I'm based in San Jose, California, and I'm open to relocating anywhere in the United States. On-site, hybrid and remote all work for me. On salary, I'm happy to discuss it on a call.
+</answer>
+
+<answer name="What I am looking for">
+### Interview Answer: The roles I am looking for next
+Nikhilesh answers in his own words: I'm looking for Machine Learning Engineer, AI Engineer and applied ML research roles. The work I enjoy most is model evaluation and calibration, LLM and RAG systems, physics-informed and surrogate modeling, and predictive maintenance.
+I also care about the team: clear communication and people who help each other. I can start immediately and relocate anywhere in the United States. If you tell me about your role, I'll show you where I fit and where I don't.
+</answer>
+</interview_answers>

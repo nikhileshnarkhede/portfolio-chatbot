@@ -86,7 +86,7 @@ def test_app_renders_when_secrets_lookup_raises(app, monkeypatch):
 def test_page_shows_title_and_starter_buttons(app, cfg):
     app.run()
     assert app.title[0].value == cfg.ui.heading
-    assert [b.label for b in app.button] == [a.label for a in cfg.ui.quick_actions]
+    assert [b.label for b in app.button] == [cfg.ui.job_match.offer, *(a.label for a in cfg.ui.quick_actions)]
 
 
 def test_a_question_produces_a_sanitized_answer(app):
@@ -112,7 +112,7 @@ def test_follow_ups_replace_the_starters_once_a_question_is_asked(app, cfg):
 
 def test_a_suggested_question_is_asked_on_the_first_click(app):
     app.run()
-    app.button[0].click().run()
+    app.button[1].click().run()
     assert len(app.chat_message) == 2
     app.button[0].click().run()
     assert len(app.chat_message) == 4
@@ -139,8 +139,8 @@ def test_follow_ups_fall_back_to_starters_without_rules(cfg):
 #: keyword, first match wins, so a harmless rewording can send one to the wrong
 #: part of the resume: "open source tools" goes to skills.
 EXPECTED_ROUTES = {
-    "Tell me about yourself.": None,
-    "What are you looking for next?": None,
+    "Tell me about yourself.": "interview",
+    "What are you looking for next?": "interview",
     "What is your current role, and what came before it?": "current_role",
     "What are your strongest technical skills?": "skills",
     "Which projects have you built with LLMs?": "projects",
@@ -151,6 +151,11 @@ EXPECTED_ROUTES = {
     "How did you build this chatbot?": "projects",
     "Which certifications do you hold in generative AI?": "certifications",
     "How did your research improve 3D printing?": "research",
+    "What is the hardest technical problem you have solved?": "interview",
+    "When can you start, and would you relocate?": "interview",
+    "Which project are you proudest of?": "interview",
+    "Why did you move from mechanical engineering to machine learning?": "interview",
+    "Tell me about a time something went wrong.": "interview",
 }
 
 

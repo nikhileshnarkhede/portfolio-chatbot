@@ -40,6 +40,12 @@ def is_rate_limited(error: BaseException | str) -> bool:
     return any(m in msg for m in RATE_LIMIT_MARKERS)
 
 
+def is_missing_model(error: BaseException | str) -> bool:
+    """The provider has retired this model, or the key may not use it."""
+    msg = str(error).lower()
+    return any(m in msg for m in ("model_not_found", "model_decommissioned"))
+
+
 class AllModelsFailed(RuntimeError):
     """Every model in the chain failed. Carries the per-model attempts."""
 
@@ -70,6 +76,11 @@ def content_of(piece: Any) -> str:
             block.get("text", "") for block in content if isinstance(block, dict)
         )
     return "" if content is None else str(content)
+
+
+class UnusableReply(RuntimeError):
+    """The model answered, but with nothing the caller can use. Reasoning models
+    do this when they spend the whole output limit before the first word."""
 
 
 def _is_single(produced: Any) -> bool:
@@ -139,10 +150,13 @@ def run_with_fallback(
     *,
     start_index: int = 0,
     on_chunk: Callable[[str], None] | None = None,
+    usable: Callable[[str], bool] = lambda text: bool(text.strip()),
 ) -> FallbackResult:
     """Run `fn` against the model chain until one succeeds.
 
-    A rate-limit error moves to the next model. Any other error aborts
+    A rate-limit error, a retired model, or a reply that is not `usable`, moves
+    to the next model.
+    Any other error aborts
     immediately - retrying a malformed prompt or a bad API key on three more
     models just burns quota and hides the real cause.
     """
@@ -194,6 +208,9 @@ def run_with_fallback(
                     if on_chunk:
                         on_chunk(text)
 
+            if not usable("".join(buffer)):
+                raise UnusableReply(f"{model} sent no usable reply after {tokens_out} output tokens")
+
             ttft = round(first_content_at - started, 3) if first_content_at else None
             attempts.append(ModelAttempt(
                 model=model, ok=True, rate_limited=False, error=None,
@@ -215,7 +232,7 @@ def run_with_fallback(
                 latency_s=round(time.perf_counter() - started, 3),
                 input_tokens=tokens_in, output_tokens=tokens_out, ttft_s=None,
             ))
-            if not limited:
+            if not (limited or is_missing_model(exc) or isinstance(exc, UnusableReply)):
                 break
             del position  # only the ordering mattered
 
@@ -223,6 +240,6 @@ def run_with_fallback(
 
 
 __all__ = [
-    "run_with_fallback", "FallbackResult", "AllModelsFailed",
-    "is_rate_limited", "harvest_usage", "content_of", "RATE_LIMIT_MARKERS",
+    "run_with_fallback", "FallbackResult", "AllModelsFailed", "UnusableReply",
+    "is_rate_limited", "is_missing_model", "harvest_usage", "content_of", "RATE_LIMIT_MARKERS",
 ]
