@@ -21,8 +21,9 @@ from langchain_core.runnables import RunnableConfig
 
 from ..llm.fallback import AllModelsFailed, run_with_fallback
 from ..llm.provider import build_llm
+from .. import interview, job_match, job_posting, private_topics
 from ..memory import history
-from ..prompts.loader import system_prompt
+from ..prompts.loader import facts_prompt, job_match_prompt, system_prompt
 from ..state import GraphState
 from . import app_config
 
@@ -47,26 +48,68 @@ def generate(state: GraphState, config: RunnableConfig, *,
     if on_chunk is None and isinstance(config, dict):
         on_chunk = config.get("configurable", {}).get("on_chunk")
 
-    rendered = system_prompt(cfg).format(
-        context=state.get("context", ""),
-        question=state.get("question", ""),
-        chat_history=history.for_prompt(
-            state.get("messages") or [], state.get("summary", ""), cfg
-        ),
-    )
+    matching, note_below = bool(state.get("matching")), ""
+    private = None if matching else private_topics.find(state.get("question", ""), cfg)
+    named = (state.get("route") or {}).get("answer")
+    written = private.reply if private else interview.answer(named, cfg) if named else None
+    if written:
+        return {
+            "draft_answer": written,
+            "model_used": "",
+            "error": None,
+            "timings": {"generate": round(time.perf_counter() - started, 4)},
+            "trace": [f"generate: {'private topic' if private else 'interview answer'}, no model"],
+        }
+
+    # Answers a recruiter acts on are built from resume lines the larger
+    # model picks. Left to write them, it added things.
+    careful = matching or (state.get("route") or {}).get("rule_name") in cfg.llm.careful_routes
+    lines = job_match.evidence(state.get("documents") or [], cfg) if careful else []
+    job, in_job = private_topics.remove(state.get("job") or "", cfg)
+    if matching:
+        resume = cfg.resume_path.read_text(encoding="utf-8")
+        only_title = job_posting.is_short(job) and "\n" not in job
+        rendered = job_match_prompt(cfg).format(context=job_match.numbered(lines),
+                                                  job=job_match.numbered_job(job, only_title))
+
+        def build(picked: str) -> str | None:
+            return job_match.render(picked, lines, job, only_title, resume)
+
+        if in_job and in_job.in_job:
+            note_below = f"\n\n{in_job.in_job}"
+    else:
+        rendered = (facts_prompt(cfg) if careful else system_prompt(cfg)).format(
+            context=job_match.numbered(lines) if careful else state.get("context", ""),
+            question=state.get("question", ""),
+            chat_history=history.for_prompt(
+                state.get("messages") or [], state.get("summary", ""), cfg, job
+            ),
+        )
+
+        def build(picked: str) -> str | None:
+            return job_match.quoted(picked, lines)
+
+    careful_cfg = cfg.model_copy(update={"llm": cfg.llm.model_copy(
+        update={"temperature": cfg.llm.careful_temperature,
+                "reasoning_effort": cfg.llm.careful_reasoning_effort})})
 
     def call(model: str):
         # Hand the raw chunks/message to the fallback rather than mapping to
         # .content here. Token usage rides on the message object, so extracting
         # text early would throw it away before it could be recorded - and the
         # loss would be silent, showing up only as usage_reported = 0.
-        llm = build_llm(cfg, model)
+        llm = build_llm(careful_cfg if careful else cfg, model)
         return llm.stream(rendered) if cfg.llm.streaming else llm.invoke(rendered)
 
     start_index = int(state.get("model_start_index", 0) or 0)
+    if careful and cfg.llm.careful_model:
+        start_index = cfg.llm.model_chain.index(cfg.llm.careful_model)
 
     try:
-        result = run_with_fallback(cfg, call, start_index=start_index, on_chunk=on_chunk)
+        if careful:   # it picks lines; nobody should watch that
+            result = run_with_fallback(cfg, call, start_index=start_index, usable=lambda t: build(t) is not None)
+        else:
+            result = run_with_fallback(cfg, call, start_index=start_index, on_chunk=on_chunk)
     except AllModelsFailed as exc:
         reply = cfg.ui.rate_limited_reply if exc.rate_limited else cfg.ui.failure_reply
         return {
@@ -78,6 +121,8 @@ def generate(state: GraphState, config: RunnableConfig, *,
             "trace": [f"generate: FAILED after {len(exc.attempts)} model(s)"],
         }
 
+    text = build(result.text) if careful else result.text
+
     usage = result.usage(cfg)
     note = f"{result.model_used}"
     if result.fell_back:
@@ -86,12 +131,14 @@ def generate(state: GraphState, config: RunnableConfig, *,
         note += f" [{usage['input_tokens']}+{usage['output_tokens']} tok]"
 
     return {
-        "draft_answer": result.text,
+        "draft_answer": text + note_below,
         "token_usage": usage,
         "ttft_s": result.ttft_s,
         "model_used": result.model_used,
         "model_attempts": result.attempts,
-        "model_start_index": result.next_start_index,
+        # Where a careful answer ended says nothing about the usual model.
+        "model_start_index": int(state.get("model_start_index", 0) or 0) if careful
+        else result.next_start_index,
         "error": None,
         "timings": {"generate": round(time.perf_counter() - started, 4)},
         "trace": [f"generate: {note}"],

@@ -1,6 +1,6 @@
 {
-  "_note": "Snapshot of structural chunking of data/raw/resume.txt. The chunking code was verified byte-identical to the original ingest.py (61 chunks, 0 diffs). Regenerated on 2026-12-04 for a resume content update (66 chunks), and on 2026-12-05 for the open source contributions update (68 chunks), and on 2026-12-15 for the Claude plugins going live in the plugin directory (69 chunks); the chunking code did not change. Regenerate deliberately only when chunking or the resume is meant to change.",
-  "n_chunks": 69,
+  "_note": "Snapshot of structural chunking of data/raw/resume.txt. The chunking code was verified byte-identical to the original ingest.py (61 chunks, 0 diffs). Regenerated on 2026-12-04 for a resume content update (66 chunks), and on 2026-12-05 for the open source contributions update (68 chunks), and on 2026-12-15 for the Claude plugins going live in the plugin directory (69 chunks), and on 2026-12-24 for the interview answers (80 chunks); the chunking code did not change. Regenerate deliberately only when chunking or the resume is meant to change.",
+  "n_chunks": 80,
   "chunks": [
     {
       "chunk_id": "5c9f62e3f564",
@@ -23,8 +23,8 @@
       "chunk_type": "career_objective",
       "section": "career_objective",
       "part": 0,
-      "chars": 610,
-      "sha1": "f9df944a36a8"
+      "chars": 692,
+      "sha1": "03915bb84f03"
     },
     {
       "chunk_id": "08ed2afd3680",
@@ -231,8 +231,16 @@
       "chunk_type": "project",
       "section": "projects",
       "part": 0,
-      "chars": 1275,
-      "sha1": "8706ff9ec62d"
+      "chars": 1188,
+      "sha1": "9f21d6e5337a"
+    },
+    {
+      "chunk_id": "de06bc2b2aa2",
+      "chunk_type": "project",
+      "section": "projects",
+      "part": 1,
+      "chars": 320,
+      "sha1": "5b6ab3bae801"
     },
     {
       "chunk_id": "b70cb5d6b433",
@@ -335,8 +343,16 @@
       "chunk_type": "research_project",
       "section": "research",
       "part": 0,
-      "chars": 1288,
-      "sha1": "5d7b26a6606e"
+      "chars": 1144,
+      "sha1": "f3197f5ad974"
+    },
+    {
+      "chunk_id": "c89a015109c0",
+      "chunk_type": "research_project",
+      "section": "research",
+      "part": 1,
+      "chars": 374,
+      "sha1": "0df3a3618b10"
     },
     {
       "chunk_id": "dd04e516a629",
@@ -399,8 +415,8 @@
       "chunk_type": "skills",
       "section": "skills",
       "part": 0,
-      "chars": 222,
-      "sha1": "ea6131f79b26"
+      "chars": 229,
+      "sha1": "f63e5d45de65"
     },
     {
       "chunk_id": "06fdbbc67e11",
@@ -553,6 +569,78 @@
       "part": 0,
       "chars": 288,
       "sha1": "d97be7181b12"
+    },
+    {
+      "chunk_id": "9d0965df074c",
+      "chunk_type": "interview",
+      "section": "interview_answers",
+      "part": 0,
+      "chars": 794,
+      "sha1": "a0c84f906603"
+    },
+    {
+      "chunk_id": "67bd6c03f30b",
+      "chunk_type": "interview",
+      "section": "interview_answers",
+      "part": 0,
+      "chars": 442,
+      "sha1": "0d02785f8c90"
+    },
+    {
+      "chunk_id": "f62cf266e1c3",
+      "chunk_type": "interview",
+      "section": "interview_answers",
+      "part": 0,
+      "chars": 1071,
+      "sha1": "95bb6a544ba6"
+    },
+    {
+      "chunk_id": "482714ac0c28",
+      "chunk_type": "interview",
+      "section": "interview_answers",
+      "part": 0,
+      "chars": 763,
+      "sha1": "b88f8bae8d48"
+    },
+    {
+      "chunk_id": "e043b4220add",
+      "chunk_type": "interview",
+      "section": "interview_answers",
+      "part": 0,
+      "chars": 721,
+      "sha1": "084e1b191268"
+    },
+    {
+      "chunk_id": "88230fafbea2",
+      "chunk_type": "interview",
+      "section": "interview_answers",
+      "part": 0,
+      "chars": 736,
+      "sha1": "a763d683148b"
+    },
+    {
+      "chunk_id": "ec9d1d462650",
+      "chunk_type": "interview",
+      "section": "interview_answers",
+      "part": 0,
+      "chars": 1033,
+      "sha1": "0cf20a1f070b"
+    },
+    {
+      "chunk_id": "06210a99d016",
+      "chunk_type": "interview",
+      "section": "interview_answers",
+      "part": 0,
+      "chars": 299,
+      "sha1": "d432e13d7816"
+    },
+    {
+      "chunk_id": "f68134615ca6",
+      "chunk_type": "interview",
+      "section": "interview_answers",
+      "part": 0,
+      "chars": 549,
+      "sha1": "a74978d5baa7"
     }
   ]
 }

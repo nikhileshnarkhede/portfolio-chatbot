@@ -16,6 +16,8 @@
   },
 
   "safety": {
+    "_private_topics_note": "Questions you only answer in person, such as visas or salary. See configs/default.json for an example.",
+    "private_topics": [],
     "url_allowlist": {
       "_note": "The ONLY links the bot may ever show. Any other URL it writes is removed before the answer is displayed. Copy each link exactly as it appears in your resume.txt. An empty list is safe: the bot just shows no links.",
       "urls": [

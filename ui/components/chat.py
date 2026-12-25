@@ -25,7 +25,7 @@ from urllib.parse import quote, urlencode
 
 import streamlit as st
 
-from portfolio_chatbot import proof, question_report
+from portfolio_chatbot import job_posting, proof, question_report
 from portfolio_chatbot.config import AppConfig
 from portfolio_chatbot.graph import run_turn
 from ui.components import booking, report
@@ -49,6 +49,7 @@ def reset(thread_id: str) -> None:
     st.session_state.turn_count = 0
     st.session_state.resume_awaiting = False
     st.session_state.booking = None
+    st.session_state.job_stage = None
     st.session_state.thread_id = thread_id
 
 
@@ -71,6 +72,12 @@ def _question_button(label: str, question: str, key: str) -> None:
 
 def quick_actions(cfg: AppConfig, resume_offer: str | None = None) -> None:
     """Starter questions, grouped in the order an interview usually runs."""
+    if cfg.ui.job_match:
+        with st.container(key="starters_job"):
+            st.markdown(f'<h2 class="starter-group">{html.escape(cfg.ui.job_match.group)}</h2>',
+                        unsafe_allow_html=True)
+            _question_button(cfg.ui.job_match.offer, cfg.ui.job_match.offer, "starter_job_0")
+
     groups: dict[str, list] = {}
     for action in cfg.ui.quick_actions:
         groups.setdefault(action.group, []).append(action)
@@ -112,7 +119,9 @@ def next_steps(cfg: AppConfig, resume_offer: str | None = None) -> None:
         return
 
     # Turns about the resume or a call are not questions: one can be an address.
-    asked = [m["content"] for m in transcript if m["role"] == "user" and "kind" not in m]
+    # A job is asked about by its short label, not by the whole posting.
+    asked = [m.get("label", m["content"]) for m in transcript
+             if m["role"] == "user" and "kind" not in m]
     route = ((st.session_state.last_state or {}).get("route") or {}).get("rule_name")
 
     with st.container(key="next_steps"):
@@ -187,11 +196,24 @@ def take_question(cfg: AppConfig, caption: str | None = None) -> str | None:
     return pending
 
 
-def answer(cfg: AppConfig, question: str, thread_id: str) -> None:
-    """Run one turn, streaming into the page."""
-    st.session_state.transcript.append({"role": "user", "content": question})
+def _excerpt(text: str, limit: int = 400) -> str:
+    """The start of a pasted job description. The visitor knows the rest."""
+    text = text if len(text) <= limit else text[:limit].rstrip() + "…"
+    return re.sub(r"\s*\n\s*", "  \n", text.strip()).replace("\n- ", "\n• ").replace("\n* ", "\n• ")
+
+
+def answer(cfg: AppConfig, question: str, thread_id: str, job: str | None = None) -> None:
+    """Run one turn, streaming into the page.
+
+    With `job`, the turn compares that job with the resume. The page shows what
+    the visitor typed; the history and the report get the job's short label.
+    """
+    shown = {"role": "user", "content": _excerpt(question) if job else question}
+    if job:
+        question = shown["label"] = job_posting.label(job)
+    st.session_state.transcript.append(shown)
     with st.chat_message("user"):
-        st.markdown(question)
+        st.markdown(shown["content"])
 
     with st.chat_message("assistant", avatar=cfg.ui.assistant_avatar):
         status = st.empty()
@@ -199,7 +221,8 @@ def answer(cfg: AppConfig, question: str, thread_id: str) -> None:
         buffer: list[str] = []
         delay = cfg.ui.stream_delay
 
-        status.markdown('<p class="clone-thinking">Checking my resume</p>', unsafe_allow_html=True)
+        doing = "Comparing the job with my resume" if job else "Checking my resume"
+        status.markdown(f'<p class="clone-thinking">{doing}</p>', unsafe_allow_html=True)
 
         def on_chunk(piece: str) -> None:
             # Clear the status on the FIRST token, not when the turn finishes.
@@ -215,7 +238,7 @@ def answer(cfg: AppConfig, question: str, thread_id: str) -> None:
             if delay:
                 time.sleep(delay)
 
-        final = run_turn(cfg, question, thread_id=thread_id, on_chunk=on_chunk)
+        final = run_turn(cfg, question, thread_id=thread_id, on_chunk=on_chunk, job=job)
         status.empty()   # non-streaming mode never fires on_chunk
 
         # Render the SANITIZED answer, not the streamed buffer. The buffer is

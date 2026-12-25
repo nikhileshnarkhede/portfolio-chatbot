@@ -201,7 +201,7 @@ def api_key() -> str:
 
 @lru_cache(maxsize=8)
 def _build(provider: str, model: str, temperature: float, max_tokens: int | None,
-           top_p: float, timeout: int, max_retries: int, key: str) -> BaseChatModel:
+           top_p: float, timeout: int, max_retries: int, key: str, effort: str | None = None) -> BaseChatModel:
     if provider != "groq":  # pragma: no cover - config validation catches this
         raise ValueError(f"Unsupported LLM provider: {provider!r}")
 
@@ -221,6 +221,10 @@ def _build(provider: str, model: str, temperature: float, max_tokens: int | None
     if top_p is not None and top_p != 1.0:
         kwargs["top_p"] = top_p
 
+    # Other model families reject these values.
+    if effort and "gpt-oss" in model:
+        kwargs["reasoning_effort"] = effort
+
     return ChatGroq(**kwargs)
 
 
@@ -230,6 +234,7 @@ def build_llm(cfg: AppConfig, model: str | None = None) -> BaseChatModel:
     return _build(
         llm.provider, model or llm.primary_model, llm.temperature,
         llm.max_tokens, llm.top_p, llm.request_timeout, llm.max_retries, api_key(),
+        llm.reasoning_effort,
     )
 
 

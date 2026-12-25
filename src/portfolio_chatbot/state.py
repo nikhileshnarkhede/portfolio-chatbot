@@ -112,6 +112,7 @@ class RouteDecision(TypedDict, total=False):
     matched: bool
     rule_name: str | None          # RouteRule.name from the config
     matched_keyword: str | None    # the specific keyword that fired
+    answer: str | None             # an interview answer to give word for word
     chunk_types: list[str]         # the metadata filter applied
 
 
@@ -195,6 +196,10 @@ class GraphState(TypedDict, total=False):
 
     # ---- input ----
     question: str             # raw user text, verbatim - routing reads this
+    matching: bool            # this turn compares `job` with the resume
+    # The job the visitor is hiring for. Like `summary`, absent from `new_turn`
+    # unless given: it must persist, so later answers can relate to it.
+    job: str
 
     # ---- retrieval ----
     expanded_question: str    # after nodes/expand_query.py; ranking reads this
@@ -250,6 +255,7 @@ def new_turn(
     run_fingerprint: str,
     index_fingerprint: str,
     summary: str | None = None,
+    job: str | None = None,
 ) -> GraphState:
     """Build the initial state for one turn.
 
@@ -275,6 +281,7 @@ def new_turn(
         "run_fingerprint": run_fingerprint,
         "index_fingerprint": index_fingerprint,
         "question": question,
+        "matching": job is not None,
         "expanded_question": "",
         "route": RouteDecision(matched=False, rule_name=None, matched_keyword=None, chunk_types=[]),
         "documents": [],
@@ -297,6 +304,8 @@ def new_turn(
     }
     if summary is not None:
         state["summary"] = summary
+    if job is not None:
+        state["job"] = job
     return cast(GraphState, state)
 
 

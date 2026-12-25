@@ -19,6 +19,7 @@ invisible in the answers themselves.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from langchain_core.documents import Document
@@ -94,6 +95,21 @@ def search(cfg: AppConfig, search_text: str,
     return docs, "mmr"
 
 
+def search_each(cfg: AppConfig, needs: list[str],
+                chunk_types: list[str]) -> tuple[list[Document], RetrievalMode]:
+    """The best chunks for each need, taken in turns so no need is crowded out."""
+    limit = cfg.retrieval.filtered.k
+    # A bare title is one need. It still gets a full set of evidence.
+    per_need = max(cfg.retrieval.job_match.per_need, math.ceil(limit / len(needs)))
+    results = [search(cfg, need, chunk_types) for need in needs]
+    docs: dict[str, Document] = {}
+    for rank in range(per_need):
+        for found, _ in results:
+            if rank < len(found):
+                docs.setdefault(found[rank].page_content, found[rank])
+    return list(docs.values())[:limit], results[0][1]
+
+
 def format_context(docs: list[Document], cfg: AppConfig) -> tuple[str, bool]:
     """Assemble retrieved chunks into the prompt's context block.
 
@@ -127,4 +143,4 @@ def clear_cache() -> None:
     _STORES.clear()
 
 
-__all__ = ["load_store", "search", "format_context", "register_store", "clear_cache"]
+__all__ = ["load_store", "search", "search_each", "format_context", "register_store", "clear_cache"]

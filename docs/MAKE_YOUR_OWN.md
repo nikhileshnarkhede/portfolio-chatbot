@@ -205,6 +205,16 @@ Yes. It asks for an address, then sends a short message with your file attached.
 Sending is limited per visit, per address and per day. The counts reset when the
 app restarts. Another mail provider works too: set `smtp_host` and `smtp_port`.
 
+**What is the "Hiring?" button?**
+The bot asks for the position or a pasted job description, then says where your
+resume fits and what is missing. Its texts are the `job_match` block in
+`configs/default.json`. To turn it off, put `"job_match": null` in the `ui`
+block of `my_profile.json`.
+
+**Can I keep the bot away from some questions?**
+Yes. List them under `safety.private_topics` with a fixed reply. The AI never
+sees those questions. `configs/default.json` has an example.
+
 **Can visitors book a call with me?**
 Yes. Make a booking page in Google Calendar (Create, then Appointment schedule)
 or another scheduling service, and let it check your calendar so it only offers

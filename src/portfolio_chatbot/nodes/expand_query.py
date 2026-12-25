@@ -57,7 +57,7 @@ def expand_query(state: GraphState, config: RunnableConfig) -> dict:
     question = state.get("question", "")
     qe = cfg.retrieval.query_expansion
 
-    if not qe.enabled or qe.mode == "none":
+    if state.get("matching") or not qe.enabled or qe.mode == "none":
         expanded, note = question, "disabled"
     elif qe.mode == "keyword_rules":
         expanded, appended = _keyword_expand(question, cfg)

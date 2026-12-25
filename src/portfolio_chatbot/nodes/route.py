@@ -27,9 +27,9 @@ from ..state import GraphState, RouteDecision
 from . import app_config
 
 
-def _decision(matched: bool, rule=None, keyword=None, types=None) -> RouteDecision:
+def _decision(matched: bool, rule=None, keyword=None, types=None, answer=None) -> RouteDecision:
     return RouteDecision(
-        matched=matched, rule_name=rule, matched_keyword=keyword,
+        matched=matched, rule_name=rule, matched_keyword=keyword, answer=answer,
         chunk_types=list(types or []),
     )
 
@@ -46,6 +46,9 @@ def route(state: GraphState, config: RunnableConfig) -> dict:
             "trace": [f"route: {note}"],
         }
 
+    if state.get("matching"):
+        return done(_decision(True, "job_match", types=cfg.retrieval.job_match.types), "job_match")
+
     if not routing.enabled:
         return done(_decision(False), "disabled")
 
@@ -53,11 +56,17 @@ def route(state: GraphState, config: RunnableConfig) -> dict:
               else state.get("question")) or ""
     text = source.lower()
 
+    # Interview answers come first in the table, so check them before the job.
+    if state.get("job") and not any(k in text for r in routing.routes if r.answer for k in r.keywords):
+        said = next((w for w in cfg.retrieval.job_match.later if w in text), None)
+        if said:
+            return done(_decision(True, "job", said, cfg.retrieval.job_match.types), f"job (on '{said}')")
+
     for rule in routing.routes:
         for keyword in rule.keywords:
             if keyword in text:
                 return done(
-                    _decision(True, rule.name, keyword, rule.types),
+                    _decision(True, rule.name, keyword, rule.types, rule.answer),
                     f"{rule.name} (on '{keyword}') -> {list(rule.types)}",
                 )
 

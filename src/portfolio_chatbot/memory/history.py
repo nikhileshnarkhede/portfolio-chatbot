@@ -25,6 +25,9 @@ from ..config import AppConfig
 
 NO_HISTORY = "No previous conversation."
 
+#: How much of the job description later answers see.
+JOB_CHARS = 1500
+
 
 def _label(message: BaseMessage, cfg: AppConfig) -> str:
     role = getattr(message, "type", "")
@@ -36,9 +39,13 @@ def transcript(messages: Sequence[BaseMessage], cfg: AppConfig) -> str:
     return "\n".join(f"{_label(m, cfg)}: {m.content}" for m in messages)
 
 
-def for_prompt(messages: Sequence[BaseMessage], summary: str, cfg: AppConfig) -> str:
+def for_prompt(messages: Sequence[BaseMessage], summary: str, cfg: AppConfig,
+               job: str = "") -> str:
     """History block for the system prompt's `{chat_history}`."""
     parts: list[str] = []
+
+    if job:
+        parts.append(f"[The job this recruiter is hiring for]\n{job[:JOB_CHARS]}")
 
     if summary:
         parts.append(f"[Earlier conversation summary]\n{summary}")

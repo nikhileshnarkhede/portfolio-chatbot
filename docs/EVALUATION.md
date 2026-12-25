@@ -554,7 +554,8 @@ accidentally forget.
   Entity-aware routing is the fix.
 * **Context truncates on 9 of 22 turns** at the current settings:
   `filtered.k = 14` × ~667-char chunks ≈ 9,300 against a `max_context_chars` of
-  8,000. Either number can move; both are knobs in the dashboard.
+  8,000. The limit is 12,000 since December 2026, because a job cut off in
+  mid-sentence reached a recruiter that way. Both are knobs in the dashboard.
 * **The judge is unvalidated** until `--calibrate` has run. Until then every
   judged column is `unmeasured` and cannot block anything.
 * **40 golden cases is a small n.** A 1-case swing is 2.5%. Treat single-case

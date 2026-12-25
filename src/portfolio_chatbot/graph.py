@@ -103,8 +103,11 @@ def runnable_config(cfg: AppConfig, thread_id: str = "default",
 
 def run_turn(cfg: AppConfig, question: str, *, thread_id: str = "default",
              app: Any | None = None, on_chunk: Callable[[str], None] | None = None,
-             summary: str | None = None) -> GraphState:
+             summary: str | None = None, job: str | None = None) -> GraphState:
     """Run one question end to end and return the final state.
+
+    With `job`, the turn compares that job with the resume, and `question` is
+    only the short label that stands for it in the conversation.
 
     The human message is added here rather than inside a node: the graph's job
     starts once the question is already part of the conversation.
@@ -118,6 +121,7 @@ def run_turn(cfg: AppConfig, question: str, *, thread_id: str = "default",
         run_fingerprint=cfg.run_fingerprint,
         index_fingerprint=cfg.index_fingerprint,
         summary=summary,
+        job=job,
     )
     state["messages"] = [HumanMessage(content=question)]
     return app.invoke(state, runnable_config(cfg, thread_id, on_chunk))

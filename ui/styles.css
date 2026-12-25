@@ -261,11 +261,11 @@ header[data-testid="stHeader"] :is(button, a, [role="button"]) * { pointer-event
 
 /* ---------- Short windows: one question per topic, so the page still opens
    on the greeting. Streamlit scrolls a page that does not fit to its end. */
-@media (max-height: 860px) {
+@media (max-height: 980px) {
     .stMain .block-container { padding-top: 2rem; padding-bottom: 0.5rem; }
     [class*="st-key-starters_"] > [class*="st-key-starter_"]:not([class*="_0 "]) { display: none; }
 }
-@media (max-height: 860px) and (max-width: 999px) {
+@media (max-height: 980px) and (max-width: 999px) {
     .stMain .block-container { padding-top: 0; }
     .st-key-opening { margin: 0.25rem 0 0.5rem; }
     [class*="st-key-starters_"] { padding: 0.25rem 0; }
@@ -274,6 +274,11 @@ header[data-testid="stHeader"] :is(button, a, [role="button"]) * { pointer-event
     .stApp h2.starter-group { display: none; }
     [class*="st-key-starters_"] { padding: 0; }
 }
+
+/* still too short: drop whole topics, but never the job or the resume */
+@media (max-height: 860px) { .stApp .st-key-starters_0 { display: none; } }
+@media (max-height: 760px) { .stApp :is(.st-key-starters_1, .clone-face) { display: none; } }
+@media (max-height: 620px) { .stApp .st-key-starters_2 { display: none; } }
 
 /* the portfolio's chat window already shows the name and the face */
 .person-bar.is-embedded .person-bar-name, .stApp:has(.is-embedded) .clone-face { display: none; }

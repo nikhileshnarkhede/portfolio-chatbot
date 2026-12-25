@@ -121,8 +121,8 @@ def test_every_registered_prompt_loads(cfg, prompt_id):
     assert load_prompt(cfg, prompt_id).chars > 0
 
 
-def test_active_prompts_covers_all_three_roles(cfg):
-    assert set(active_prompts(cfg)) == {"system", "summarizer", "query_expansion"}
+def test_active_prompts_covers_every_role(cfg):
+    assert set(active_prompts(cfg)) == {"system", "summarizer", "query_expansion", "job_match", "facts"}
 
 
 # ---------------------------------------------------------------- selection
@@ -130,7 +130,7 @@ def test_active_prompts_covers_all_three_roles(cfg):
 def test_config_selects_the_system_prompt():
     base = load_config()
     v2 = load_config("exp003_prompt_v2")
-    assert load_prompt(base, base.prompts.system).version == 1
+    assert load_prompt(base, base.prompts.system).version == 3
     assert load_prompt(v2, v2.prompts.system).version == 2
 
 
