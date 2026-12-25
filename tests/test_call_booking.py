@@ -392,6 +392,22 @@ def test_another_question_leaves_the_exchange(calls, monkeypatch, before):
 
 
 @pytest.mark.ui
+def test_the_model_is_never_asked_whether_a_call_is_booked(calls):
+    app, booked, mails, slots = calls   # the `calls` fixture fails if the model is asked
+    for asked in ("I have not received invte link", "google meet link", "Is booking done?"):
+        assert _say(app, asked).startswith(booking.NOT_BOOKED) and app.button
+    assert "What day and time" not in _say(app, cb.say(slots[4]))
+    assert "name and email" in _say(app, "done")
+    assert "6-digit code" in _say(app, "Jane jane@acme.com")
+    assert "isn't booked yet" in _say(app, "is it booked?")
+    assert "6-digit code" in _say(app, "done") and len(mails) == 1 and not booked
+    assert "Booked" in _say(app, _code(mails))
+    again = _say(app, "send me the invite link")
+    assert cb.say(slots[4]) in again and MEET in again and "jane@acme.com" in again
+    assert len(booked) == 1
+
+
+@pytest.mark.ui
 def test_the_link_is_the_way_out_when_the_calendar_is_down(calls, cfg, monkeypatch):
     app, *_ = calls
 

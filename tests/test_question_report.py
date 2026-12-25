@@ -257,7 +257,9 @@ def test_a_flood_is_counted_not_kept():
 @pytest.mark.parametrize("text", [
     "Can we book a call?", "I'd like to schedule a 30 minute interview", "set up a quick video call",
     "Can we hop on a call next week?", "Are you available for an interview?",
-    "When are you free to talk?",
+    "When are you free to talk?", "today 7pm book", "okay schemt meeting now", "sunday 11:00 AM",
+    "jane@acme.com lets schedule a meet", "Can I know when are you free",
+    "I want to meet you and talk to you?",
 ])
 def test_asking_for_a_call(text):
     assert booking.is_request(text)
@@ -266,7 +268,10 @@ def test_asking_for_a_call(text):
 @pytest.mark.parametrize("text", [
     "How did you build Chat with YouTube Videos?", "Did you schedule meetings with clients?",
     "Have you built a tool to book a call?", "When are you available to start?",
-    "Can you set up a chat bot?", "What is your current role?",
+    "Can you set up a chat bot?", "What is your current role?", "When are you free to start?",
+    "Let's talk about your projects", "How do you meet deadlines by Friday?",
+    "Tell me about the scheduled call feature", "What did you do in May 2024?",
+    "How do function calling and tool calls work?",
 ])
 def test_other_questions_stay_with_the_clone(text):
     assert not booking.is_request(text)

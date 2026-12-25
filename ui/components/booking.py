@@ -44,29 +44,55 @@ CODES_PER_VISIT = 4
 CODES_PER_ADDRESS = 3
 CODES_PER_DAY = 40
 MEET_ONLY = "My calls are on Google Meet only."
+NOT_BOOKED = ("Nothing is booked in this chat yet, so no invitation was sent from here. If you booked "
+              "earlier, look for a Google Calendar email, also in spam.")
 
 log = logging.getLogger(__name__)
 
-_MEETING = r"(?:call|meeting|interview|chat|time|slot|appointment)"
+_MEETING = r"(?:call|meet|meeting|interview|chat|time|slot|appointment)"
+_START = r"\s+to\s+(?:start|join|work|relocate)"
 _BETWEEN = (r"(?:(?:a|an|the|your|some|me|us|in|for|quick|short|brief|intro|introductory|phone|"
             r"video|zoom|teams|skype|webex|whatsapp|facetime|google|meet|screening|technical|first|\d+|min|mins|minute|minutes)[\s-]+)*")
 _REQUEST = re.compile(
-    rf"\b(?:book|schedule|arrange|set\s+up)\s+{_BETWEEN}{_MEETING}\b"
+    # Also "shedule" and "schemt", but not "scheduled" or "scheduling".
+    r"\b(?:book|arrange|set\s+up|(?!\w+(?:ed|ing|er)\b)(?:sch[ed]|shed)[a-z]+)\s+"
+    rf"{_BETWEEN}{_MEETING}\b"
     r"(?!\s+(?:app|bot|system|tool|assistant|series|center|centre|scheduler)\b)"
     rf"|\b(?:hop|jump|get)\s+on\s+{_BETWEEN}call\b"
     rf"|\b(?:can|could|shall)\s+we\s+(?:do|have)\s+{_BETWEEN}(?:call|meeting|interview)\b"
     r"|\b(?:can|could|will|would)\s+you\s+(?:call|phone|ring)\s+me\b"
     rf"|\bavailable\s+for\s+{_BETWEEN}{_MEETING}\b"
-    r"|\bwhen\s+are\s+you\s+(?:free|available)\s+(?:to\s+(?:talk|chat|meet)|for\s)",
+    r"|\bwhen\s+are\s+you\s+(?:free|available)\s+(?:to\s+(?:talk|chat|meet)|for\s)"
+    rf"|\bwhen\s+(?:are\s+you|you\s+are|you.?re)\s+free\b(?!{_START})"
+    r"|\b(?:want|like|love|need|wanna)\s+(?:to\s+)?(?:meet(?:\s+with)?|(?:talk|speak)\s+(?:to|with)"
+    r"|chat\s+with)\s+(?:you|him|her|them)\b"
+    r"|\b(?:can|could|shall)\s+(?:we\s+meet|i\s+(?:meet|(?:talk|speak)\s+(?:to|with)|chat\s+with)"
+    r"\s+you)\b"
+    r"|\blet.?s\s+(?:meet|(?:talk|chat)(?!\s+about))\b",
     re.IGNORECASE)
 #: "How did you schedule meetings?" is about the past, not a request.
 _PAST = re.compile(r"\b(?:did|have)\s+you\b", re.IGNORECASE)
 
 
 #: Only with a day or time next to it. "Are you available to start?" is about a job.
-_FREE_THEN = re.compile(r"\bare\s+you\s+(?:free|available)\b(?!\s+to\s+(?:start|join|work|relocate))"
+_FREE_THEN = re.compile(rf"\bare\s+you\s+(?:free|available)\b(?!{_START})"
                         r"|\bbook\s+(?:me|it|you)\b", re.IGNORECASE)
-_YES = re.compile(r"^\W*(?:yes|yep|yeah|sure|ok|okay|correct|confirm(?:ed)?|perfect|book it|"
+#: "Today 7pm book": one of these words beside a time on the clock.
+_CALL_WORD = re.compile(r"\b(?:book|call|meet|meeting|interview|appointment)\b", re.IGNORECASE)
+_CLOCK = re.compile(r"\d\s*[ap]\.?m\b|\b\d{1,2}:\d{2}\b|\b(?:noon|midday)\b", re.IGNORECASE)
+#: A day and a time and little else is an answer to "when", also after a detour.
+_ONLY_A_TIME_WORDS = 6
+#: "Is it booked?" and "I got no invite". The model can't know, so it must not answer.
+_ABOUT_BOOKING = re.compile(
+    r"\b(?:invi?te?|invitation|meet|meeting|call)\s+link\b"
+    r"|\b(?:receiv\w*|get|got|gotten|send|sent|resend|see|where)\b.{0,30}\b(?:invi?te?|invitation)\b"
+    r"|\b(?:invi?te?|invitation)\b.{0,30}\b(?:receiv\w*|arriv\w*|come|came|sent)\b"
+    r"|\b(?:is|was|did)\s+(?:(?:the|my|our|this)\s+)?(?:booking|call|meeting|appointment|it)\s+"
+    r"(?:done|booked|confirmed|scheduled|go\s+through)\b", re.IGNORECASE)
+#: Nothing but "done" or "ok do it": the visitor thinks this step is finished.
+_GO_ON = r"(?:yes|ok|okay|sure|done|confirm(?:ed)?|do|book|check|send|it|now|please|then)"
+_NUDGE = re.compile(rf"\W*{_GO_ON}(?:\W+{_GO_ON})*\W*", re.IGNORECASE)
+_YES = re.compile(r"^\W*(?:yes|yep|yeah|sure|ok|okay|correct|confirm(?:ed)?|perfect|book it|do it|"
                   r"go ahead|sounds good|looks good)\b", re.IGNORECASE)
 _STOP = re.compile(r"^\W*(?:no\s+thanks?|never\s*mind|cancel|stop|forget it)\b", re.IGNORECASE)
 _NO = re.compile(r"^\W*(?:no|nope|change|pick another|another time|different time)\b", re.IGNORECASE)
@@ -88,8 +114,13 @@ _NAMES = re.compile(r"\bname(?:'s| is)\b", re.IGNORECASE)
 def is_request(text: str) -> bool:
     if _PAST.search(text):
         return False
-    return bool(_REQUEST.search(text)) or bool(
-        _FREE_THEN.search(text) and call_booking.understand(text, datetime.now()))
+    if _REQUEST.search(text):
+        return True
+    wish = call_booking.understand(text, datetime.now())
+    if _CALL_WORD.search(text) and _CLOCK.search(text):
+        return True
+    only_a_time = wish.day and wish.at and len(text.split()) <= _ONLY_A_TIME_WORDS
+    return bool(only_a_time or _FREE_THEN.search(text) and wish)
 
 
 def available(cfg: AppConfig) -> bool:
@@ -189,7 +220,8 @@ def handles(cfg: AppConfig, text: str) -> bool:
     """Is this message part of booking a call, rather than a question?"""
     if not available(cfg):
         return False
-    if is_request(text) or (in_progress() and _STOP.search(text)):
+    if (is_request(text) or _ABOUT_BOOKING.search(text)
+            or in_progress() and (_STOP.search(text) or _NUDGE.fullmatch(text))):
         return True
     stage = _state().get("stage")
     if stage and _OTHER_WAY.search(text):
@@ -256,6 +288,9 @@ def _step(cfg: AppConfig, text: str) -> str:
     if in_progress() and _STOP.search(text):
         forget()
         return "No problem, nothing was booked. Ask me anything else."
+    if _ABOUT_BOOKING.search(text) and not in_progress() and not is_request(text):
+        if last := st.session_state.get("last_call"):
+            return last
     if st.session_state.get("calls_booked", 0) >= MAX_PER_VISIT:
         forget()
         return f"To book more calls, please use my calendar page.\n\n{_link_line(cfg)}"
@@ -267,12 +302,18 @@ def _step(cfg: AppConfig, text: str) -> str:
                 return _check_code(cfg, typed.group(0), state)
             if _NEW_CODE.search(text):
                 return _ask_who_or_confirm(cfg, new_code=True)
-            if _YES.search(text) and not wish:
+            if (_YES.search(text) or _NUDGE.fullmatch(text)) and not wish:
                 return _ask_who_or_confirm(cfg)
         if state.get("start") and _OTHER_WAY.search(text) and "@" not in text and not wish:
             return _ask_who_or_confirm(cfg)
+        if _ABOUT_BOOKING.search(text) and "@" not in text and not wish:
+            if state.get("start"):
+                return f"It isn't booked yet. {_ask_who_or_confirm(cfg)}"
+            return f"{NOT_BOOKED} {_when(cfg, wish, state)}"
         if state.get("stage") == "confirm" and _YES.search(text) and not wish:
             return _book(cfg, state)
+        if state.get("start") and _NUDGE.fullmatch(text):
+            return _ask_who_or_confirm(cfg)
         about_them = "@" in text or _NAMES.search(text) or state.get("stage") == "who"
         if about_them and ("@" in text or not wish) and state and not (wish and wish.day):
             return _who(cfg, text, state)
@@ -428,6 +469,9 @@ def _book(cfg: AppConfig, state: dict) -> str:
     st.session_state.openings = None
     forget()
     where = f"\n\nGoogle Meet: [{meet.removeprefix('https://')}]({meet})" if meet else ""
+    st.session_state.last_call = (
+        f"Your call is booked: **{line}**.{where}\n\nThe invitation went to {email}. If you don't "
+        "see it, please check spam for an email from Google Calendar.")
     return (f"Booked: **{line}**.{where}\n\nGoogle is sending the invitation with the Meet link "
             f"to {email}. If you don't see it in a few minutes, please check spam.")
 
