@@ -146,6 +146,11 @@
           "types": ["experience"]
         },
         {
+          "name": "experience",
+          "keywords": ["bajaj", "artenal", "drdo", "armament", "at arde", "tech-neo", "tech neo", "code karo", "abhiyantrix"],
+          "types": ["experience"]
+        },
+        {
           "name": "skills",
           "keywords": ["skill", "technolog", "tool", "stack", "framework", "librar", "language", "proficien"],
           "types": ["skills"]

@@ -349,6 +349,20 @@ def test_questions_about_jobs_get_the_strict_prompt(cfg, fake_index, model):
     assert "The lines are shown to the recruiter word for word" in model.prompts[-1]
 
 
+@pytest.mark.parametrize("question", [
+    "What did you do at Bajaj?", "What tools did you use at Artenal?", "Tell me about your time at DRDO.",
+    "What did you build at Tech-Neo?", "What did you do at ARDE?",
+])
+def test_questions_naming_a_past_employer_quote_the_resume(question, runnable_config, cfg):
+    name = route({"question": question}, runnable_config)["route"]["rule_name"]
+    assert name == "experience" and name in cfg.llm.careful_routes
+
+
+def test_harder_questions_are_not_mistaken_for_arde(runnable_config):
+    asked = "What was harder, the garden robot or the model?"
+    assert route({"question": asked}, runnable_config)["route"]["rule_name"] != "experience"
+
+
 def test_a_confidential_job_is_described_in_the_owners_words(cfg, fake_index, model):
     final = run_turn(cfg, "What do you do at Choir Corp?", thread_id="m7")
     assert "confidential" in final["answer"] and not model.prompts
