@@ -1,0 +1,128 @@
+"""Asking by microphone and hearing the answer. No model is downloaded here."""
+
+from __future__ import annotations
+
+import io
+
+import numpy as np
+import pytest
+
+from portfolio_chatbot import voice
+from portfolio_chatbot.config import PROJECT_ROOT
+
+soundfile = pytest.importorskip("soundfile")
+pytest.importorskip("streamlit")
+
+from langchain_core.messages import AIMessage  # noqa: E402
+from streamlit.testing.v1 import AppTest  # noqa: E402
+
+from ui.components import voice as voice_ui  # noqa: E402
+
+APP = str(PROJECT_ROOT / "ui" / "app.py")
+
+
+def _wav(seconds: float, rate: int, channels: int = 1) -> bytes:
+    out = io.BytesIO()
+    soundfile.write(out, np.zeros((int(seconds * rate), channels)), rate, format="WAV")
+    return out.getvalue()
+
+
+@pytest.mark.parametrize("rate, channels", [(16_000, 1), (48_000, 2)])
+def test_a_recording_becomes_16_khz_mono_and_is_cut(rate, channels):
+    samples = voice.read_recording(_wav(3, rate, channels), max_seconds=2)
+    assert samples.shape == (32_000,) and samples.dtype == np.float32
+
+
+def test_only_words_are_read_aloud():
+    answer = ("## Projects\n\nI built **two** [chatbots](https://github.com/x) 🚀\n\n"
+              "| Name | Tool |\n|---|---|\n| A | B |\n\n- Uses snake_case\n"
+              "- See https://example.com/a\n\n```python\nprint(1)\n```\nDone!")
+    assert voice.speakable(answer, 500) == (
+        "Projects. I built two chatbots. Uses snake_case. See. Done!")
+
+
+def test_a_long_answer_stops_at_the_end_of_a_sentence():
+    assert voice.speakable("One two. Three four. Five six.", 21) == "One two. Three four."
+
+
+def test_a_table_alone_has_nothing_to_read():
+    assert voice.speakable("| a | b |\n|---|---|\n| 1 | 2 |", 500) == ""
+
+
+class FakeSpeaker:
+    said: list[str] = []
+
+    def __init__(self, name):
+        pass
+
+    def speak(self, text):
+        self.said.append(text)
+        return _wav(0.1, 24_000)
+
+
+@pytest.fixture
+def app(cfg, fake_index, monkeypatch):
+    class FakeLLM:
+        def stream(self, _p):
+            yield AIMessage(content="I built **projects**.")
+
+        def invoke(self, _p):
+            return AIMessage(content="earlier turns")
+
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    monkeypatch.setenv("HF_TOKEN", "test-token")
+    monkeypatch.setattr("portfolio_chatbot.nodes.generate.build_llm",
+                        lambda c, model=None: FakeLLM())
+    from portfolio_chatbot import graph
+    graph.clear_cache()
+    voice_ui._speaker.clear()
+    FakeSpeaker.said = []
+    monkeypatch.setattr(voice, "Speaker", FakeSpeaker)
+    return AppTest.from_file(APP, default_timeout=120)
+
+
+def _listen_buttons(at):
+    return [b for b in at.button if b.label == "Listen"]
+
+
+def test_a_typed_question_is_read_aloud_only_on_request(app):
+    app.run()
+    app.chat_input[0].set_value("Tell me about your projects").run()
+    assert not app.exception and FakeSpeaker.said == []
+    _listen_buttons(app)[0].click().run()
+    assert not app.exception and FakeSpeaker.said == ["I built projects."]
+    assert app.session_state.transcript[-1]["audio"] and not _listen_buttons(app)
+
+
+def test_a_spoken_question_is_answered_aloud(app):
+    app.run()
+    app.session_state.voice_reply = True
+    app.chat_input[0].set_value("Tell me about your projects").run()
+    assert not app.exception and FakeSpeaker.said == ["I built projects."]
+
+
+def test_a_voice_that_fails_leaves_the_written_answer(app, monkeypatch):
+    def refuse(*_):
+        raise PermissionError("accept the terms")
+
+    monkeypatch.setattr(voice, "Speaker", refuse)
+    app.run()
+    app.chat_input[0].set_value("Tell me about your projects").run()
+    _listen_buttons(app)[0].click().run()
+    assert not app.exception
+    assert app.session_state.transcript[-1]["content"] == "I built **projects**."
+    assert voice_ui.NOT_SPOKEN in [c.value for c in app.caption]
+    app.run()
+    assert not _listen_buttons(app)
+
+
+def test_without_a_token_there_is_no_listen_button(app, monkeypatch):
+    monkeypatch.delenv("HF_TOKEN")
+    app.run()
+    app.chat_input[0].set_value("Tell me about your projects").run()
+    assert not app.exception and not _listen_buttons(app)
+
+
+@pytest.mark.skipif(voice.library_path() is None, reason="no TinyASR build for this machine")
+def test_the_shipped_library_has_every_function_the_listener_calls():
+    assert voice._open_library(voice.library_path())

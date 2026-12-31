@@ -41,6 +41,7 @@ from portfolio_chatbot.llm.provider import (  # noqa: E402
     resolve_claude_key,
 )
 from portfolio_chatbot.resume_mail import SMTP_PASSWORD_ENV, SMTP_USER_ENV  # noqa: E402
+from portfolio_chatbot.voice import HF_TOKEN_ENV  # noqa: E402
 from ui.components import (  # noqa: E402
     booking,
     chat,
@@ -50,6 +51,7 @@ from ui.components import (  # noqa: E402
     report,
     resume,
     sidebar_controls,
+    voice,
 )
 
 
@@ -85,8 +87,10 @@ def _load_secrets() -> bool:
     key = _secret(API_KEY_ENV, "") or resolve_api_key()
     if key:
         os.environ[API_KEY_ENV] = str(key).strip()
-    # Optional: Claude, the account that sends email, and the script that books calls.
-    for name in (CLAUDE_KEY_ENV, SMTP_USER_ENV, SMTP_PASSWORD_ENV, SCRIPT_URL_ENV, SCRIPT_KEY_ENV):
+    # Optional: Claude, the account that sends email, the script that books calls,
+    # and the token that downloads the voice.
+    for name in (CLAUDE_KEY_ENV, SMTP_USER_ENV, SMTP_PASSWORD_ENV, SCRIPT_URL_ENV,
+                 SCRIPT_KEY_ENV, HF_TOKEN_ENV):
         value = _secret(name)
         if value:
             os.environ[name] = str(value)
@@ -212,7 +216,9 @@ def main() -> None:
     # the bottom of the page by Streamlit regardless of call order.
     question = chat.take_question(
         cfg, "Type your email address" if resume.awaiting_address()
-        else job.caption() or booking.caption())
+        else job.caption() or booking.caption(),
+        # Addresses and codes are typed: one misheard letter sends them elsewhere.
+        speak=not resume.awaiting_address() and not booking.in_progress())
 
     # Three fixed slots. Streamlit leaves the previous run's elements on the
     # page until this run ends, so without them the old suggestions would hang
@@ -223,7 +229,8 @@ def main() -> None:
 
     if not question and not st.session_state.transcript:
         with first_screen.container():
-            header.opening(cfg, cfg.ui.question_report.notice if report.available(cfg) else "")
+            asked = cfg.ui.question_report.notice if report.available(cfg) else ""
+            header.opening(cfg, " ".join(filter(None, (asked, voice.notice(cfg)))))
             chat.quick_actions(cfg, resume.offer(cfg))
 
     with conversation:
@@ -281,6 +288,7 @@ def main() -> None:
                 chat.answer(cfg, question, st.session_state.thread_id)
 
     with suggestions.container():
+        voice.player(cfg)
         if job.in_progress():
             chat.replies(job.options(cfg))
         elif booking.in_progress():

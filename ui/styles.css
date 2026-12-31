@@ -177,6 +177,9 @@ header[data-testid="stHeader"] :is(button, a, [role="button"]) * { pointer-event
 
 .stApp .clone-thinking { color: var(--on-dark-muted); }
 
+/* the answer, read aloud */
+.st-key-voice_player { width: calc(100% - 2.9rem); margin-left: 2.9rem; }
+
 /* the next question, or the person */
 .st-key-next_steps { gap: 0; width: calc(100% - 2.9rem); margin-left: 2.9rem; padding-top: 0.5rem; border-top: 1px solid var(--dark-line); }
 .stApp .ask-person { margin: 0.6rem 0 0; font-size: 0.9375rem; color: var(--on-dark-muted); }
@@ -256,7 +259,7 @@ header[data-testid="stHeader"] :is(button, a, [role="button"]) * { pointer-event
     .stApp p.clone-greeting { padding-top: 0.6rem; font-size: 1.0625rem; }
     [class*="st-key-starters_"] { display: flex; }
     .stApp h2.starter-group { padding: 0.25rem 0 0; font-size: 0.875rem; }
-    .st-key-next_steps { width: 100%; margin-left: 0; }
+    .st-key-next_steps, .st-key-voice_player { width: 100%; margin-left: 0; }
 }
 
 /* ---------- Short windows: one question per topic, so the page still opens
