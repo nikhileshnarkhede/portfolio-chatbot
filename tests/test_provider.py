@@ -325,7 +325,7 @@ def test_without_a_claude_key_the_groq_models_answer(cfg, monkeypatch, raw):
 
 def test_a_claude_request_has_no_settings_claude_rejects(cfg, monkeypatch):
     monkeypatch.setenv(provider.CLAUDE_KEY_ENV, '"sk-ant-x"')
-    llm = provider.build_llm(cfg, "claude-sonnet-5-6")
+    llm = provider.build_llm(cfg, "claude-haiku-5-5")
     sent = llm._get_request_payload("hi")
     assert llm.anthropic_api_key.get_secret_value() == "sk-ant-x"
     assert not {"temperature", "top_p", "top_k", "tool_choice"} & {k for k, v in sent.items() if v is not None}

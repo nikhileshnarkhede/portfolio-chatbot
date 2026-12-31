@@ -262,7 +262,7 @@
     "_provider_note": "Names that start with claude- run on Claude and need ANTHROPIC_API_KEY. Every other name runs on this provider. A model whose provider has no key is skipped, so without a Claude key the chain starts at the first Groq model.",
     "provider": "groq",
     "model_chain": [
-      "claude-sonnet-5-6",
+      "claude-haiku-5-5",
       "openai/gpt-oss-20b",
       "openai/gpt-oss-120b",
       "qwen/qwen3.8-27b"
@@ -272,7 +272,7 @@
     "temperature": 0.3,
     "_careful_note": "A job match, and questions on these routes, are what a recruiter acts on. The models in careful_model are tried first, in order, with the stricter prompts.facts. The rest of the chain is still the fallback.",
     "careful_routes": ["job", "current_role", "experience"],
-    "careful_model": ["claude-sonnet-5-6", "openai/gpt-oss-120b"],
+    "careful_model": ["claude-haiku-5-5", "openai/gpt-oss-120b"],
     "careful_temperature": 0.0,
     "_reasoning_effort_note": "Applies to gpt-oss models. At the default effort a job match once spent all 3,072 output tokens thinking and returned nothing.",
     "reasoning_effort": null,
