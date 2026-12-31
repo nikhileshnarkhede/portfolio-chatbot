@@ -126,3 +126,25 @@ def test_without_a_token_there_is_no_listen_button(app, monkeypatch):
 @pytest.mark.skipif(voice.library_path() is None, reason="no TinyASR build for this machine")
 def test_the_shipped_library_has_every_function_the_listener_calls():
     assert voice._open_library(voice.library_path())
+
+
+def test_the_pause_script_gets_its_settings_and_knows_streamlits_buttons(app, cfg, monkeypatch):
+    """The script presses buttons by label. An update that renames them fails here."""
+    from pathlib import Path
+
+    import streamlit
+
+    scripts = []
+    monkeypatch.setattr("streamlit.html", lambda body, **_: scripts.append(body))
+    monkeypatch.setattr(voice, "library_path", lambda: Path("tinyasr"))
+    app.run()
+    assert not app.exception
+    assert f"PAUSE_MS = {round(cfg.ui.voice.pause_seconds * 1000)};" in scripts[0]
+    assert "__" not in scripts[0]
+
+    labels = {"Start recording", "Submit recording", "Cancel recording"}
+    assert all(f'"{label}"' in scripts[0] for label in labels)
+    for bundle in (Path(streamlit.__file__).parent / "static").rglob("*.js"):
+        text = bundle.read_text(encoding="utf-8", errors="ignore")
+        labels -= {label for label in labels if label in text}
+    assert not labels

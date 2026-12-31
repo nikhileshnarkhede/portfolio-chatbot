@@ -495,13 +495,14 @@
       "notice": "Questions asked here are saved and sent to me, so I can improve the answers."
     },
 
-    "_voice_note": "Ask by microphone, hear the answer. Listening needs an Intel or AMD computer with Linux or Windows; speaking needs HF_TOKEN in secrets, from an account that accepted the terms of huggingface.co/neuphonic/neutts-mini-1. Whatever is missing is not shown. speaker: arthur or nora. null turns both off.",
+    "_voice_note": "Ask by microphone, hear the answer. Listening needs an Intel or AMD computer with Linux or Windows; speaking needs HF_TOKEN in secrets, from an account that accepted the terms of huggingface.co/neuphonic/neutts-mini-1. Whatever is missing is not shown. speaker: arthur or nora. pause_seconds of silence sends a recording. null turns both off.",
     "voice": {
       "speaker": "arthur",
       "listen": "Listen",
       "vocabulary": "Nikhilesh Narkhede, Choir Corp, Bajaj, arXiv, PyTorch, LangGraph, RAG, LLM",
       "notice": "If you speak, your recording is turned into text in this app and is not kept.",
       "max_seconds": 60,
+      "pause_seconds": 2.0,
       "max_spoken_chars": 700
     },
 
