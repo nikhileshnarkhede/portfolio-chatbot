@@ -101,6 +101,12 @@ def test_a_question_produces_a_sanitized_answer(app):
     assert ALLOWED in reply
 
 
+def test_the_log_names_the_model_that_answered(app, cfg, capfd):
+    app.run().chat_input[0].set_value("Tell me about your certifications").run()
+    out = capfd.readouterr().out
+    assert f"answered by {cfg.llm.primary_model}" in out and "certifications" not in out
+
+
 def test_follow_ups_replace_the_starters_once_a_question_is_asked(app, cfg):
     app.run()
     app.chat_input[0].set_value("Tell me about your projects").run()

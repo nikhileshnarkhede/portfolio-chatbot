@@ -247,6 +247,9 @@ def answer(cfg: AppConfig, question: str, thread_id: str, job: str | None = None
 
         final = run_turn(cfg, question, thread_id=thread_id, on_chunk=on_chunk, job=job)
         status.empty()   # non-streaming mode never fires on_chunk
+        # For the app's log. The backup steps in without a word, so this is how
+        # the owner sees who is answering. Never the question.
+        print(f"answered by {final.get('model_used') or 'no model'}", flush=True)
 
         # Render the SANITIZED answer, not the streamed buffer. The buffer is
         # raw model output; the guard runs after generation, so a forged link
