@@ -28,7 +28,7 @@ import streamlit as st
 from portfolio_chatbot import job_posting, proof, question_report
 from portfolio_chatbot.config import AppConfig
 from portfolio_chatbot.graph import run_turn
-from ui.components import booking, report
+from ui.components import booking, report, voice
 
 CURSOR = "▌"
 FOLLOW_UPS_SHOWN = 3
@@ -186,9 +186,16 @@ def render_history(cfg: AppConfig) -> None:
             _show_proof(message.get("proof", []))
 
 
-def take_question(cfg: AppConfig, caption: str | None = None) -> str | None:
-    """Whatever the user asked this rerun: typed input or a suggested question."""
-    typed = st.chat_input(caption or cfg.ui.caption)
+def take_question(cfg: AppConfig, caption: str | None = None, speak: bool = True) -> str | None:
+    """Whatever the user asked this rerun: typed, spoken, or a suggested question."""
+    if speak and voice.can_listen(cfg):
+        said = st.chat_input(caption or cfg.ui.caption, accept_audio=True, max_upload_size=10)
+        # A plain string is what Streamlit's test harness sends.
+        typed = said if isinstance(said, str) else said and said.text
+        if said and not typed and said.audio:
+            typed = voice.hear(cfg, said.audio)
+    else:
+        typed = st.chat_input(caption or cfg.ui.caption)
     if typed:
         return typed
     pending = st.session_state.pending_question
@@ -287,15 +294,16 @@ def _failure_notice(final) -> None:
         )
     elif "401" in error or "invalid api key" in lowered or "authentication" in lowered:
         st.error(
-            "Groq rejected the API key. It is reaching the app, so this is the "
+            "The API key was rejected. It is reaching the app, so this is the "
             "key itself rather than a missing one — check for surrounding "
             "quotes or a stray newline if it came from a `.env` file."
         )
     elif "404" in error or "does not exist" in lowered or "decommission" in lowered:
         st.error(
-            "Groq does not recognise one of the models in `llm.model_chain`. "
+            "The provider does not recognise one of the models in `llm.model_chain`. "
             "Model IDs get retired; check the chain against "
-            "https://console.groq.com/docs/models."
+            "https://console.groq.com/docs/models and "
+            "https://platform.claude.com/docs/en/about-claude/models/overview."
         )
     else:
         st.error("The answer could not be generated. The details are below.")

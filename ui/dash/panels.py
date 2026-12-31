@@ -238,7 +238,7 @@ def run_tab(cfg: AppConfig | None, datasets: tuple[str, ...]) -> None:
     st.caption(
         f"Projected: **{generation_calls}** generation calls on `{cfg.llm.primary_model}`"
         + (f", **{judge_calls}** judge calls on `{cfg.judge_model}`" if judge_calls else "")
-        + ". Groq meters each model separately, so these draw on different quotas."
+        + ". Groq meters each model separately. Claude models are billed per call."
     )
     if generation_calls > 900:
         st.warning("This exceeds a typical daily free-tier quota for one model.", icon="⚠")

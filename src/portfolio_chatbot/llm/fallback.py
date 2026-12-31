@@ -23,13 +23,17 @@ live (the UI does); omit it and the chunks are simply accumulated (eval does).
 
 from __future__ import annotations
 
+import logging
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
 from ..config import AppConfig
 from ..state import ModelAttempt, TokenUsage
+from .provider import MissingAPIKey, provider_of
+
+log = logging.getLogger(__name__)
 
 #: Substrings that mark a rate-limit rejection rather than a real failure.
 RATE_LIMIT_MARKERS = ("rate_limit", "rate limit", "429", "too many requests")
@@ -88,6 +92,11 @@ def _is_single(produced: Any) -> bool:
     return isinstance(produced, str) or hasattr(produced, "content")
 
 
+def _refused(piece: Any) -> bool:
+    """Claude's safety check stopped the answer, perhaps partway through."""
+    return (getattr(piece, "response_metadata", None) or {}).get("stop_reason") == "refusal"
+
+
 def harvest_usage(piece: Any) -> tuple[int, int] | None:
     """Pull (input_tokens, output_tokens) off a message or chunk, if present.
 
@@ -135,13 +144,13 @@ class FallbackResult:
         )
 
 
-def _attempt_order(cfg: AppConfig, start_index: int) -> list[int]:
-    """Model indices to try: start where we last succeeded, then wrap around."""
+def _attempt_order(cfg: AppConfig, start_index: int, first: Sequence[str] = ()) -> list[int]:
+    """Model indices to try: `first`, then where we last succeeded, wrapping around."""
     n = len(cfg.llm.model_chain)
     start = start_index % n if n else 0
-    if not cfg.llm.fallback_on_rate_limit:
-        return [start]
-    return list(range(start, n)) + list(range(0, start))
+    ahead = [cfg.llm.model_chain.index(model) for model in first]
+    rest = list(range(start, n)) + list(range(0, start))
+    return ahead + [i for i in rest if i not in ahead]
 
 
 def run_with_fallback(
@@ -149,6 +158,7 @@ def run_with_fallback(
     fn: Callable[[str], Iterable[str] | str],
     *,
     start_index: int = 0,
+    first: Sequence[str] = (),
     on_chunk: Callable[[str], None] | None = None,
     usable: Callable[[str], bool] = lambda text: bool(text.strip()),
 ) -> FallbackResult:
@@ -156,20 +166,25 @@ def run_with_fallback(
 
     A rate-limit error, a retired model, or a reply that is not `usable`, moves
     to the next model.
-    Any other error aborts
-    immediately - retrying a malformed prompt or a bad API key on three more
-    models just burns quota and hides the real cause.
+    Any other error gives up on that provider - retrying a bad API key on three
+    more of its models just burns quota. Another provider still gets its turn, so
+    a Claude account that is out of credit, or down, falls back to Groq.
+    A provider with no key is passed over and is not recorded as an attempt.
     """
     attempts: list[ModelAttempt] = []
     last_error: BaseException | None = None
+    no_key: MissingAPIKey | None = None
+    given_up: set[str] = set()
 
-    for position, index in enumerate(_attempt_order(cfg, start_index)):
+    for index in _attempt_order(cfg, start_index, first):
         model = cfg.llm.model_chain[index]
+        if provider_of(model) in given_up:
+            continue
         started = time.perf_counter()
         buffer: list[str] = []
 
         tokens_in = tokens_out = 0
-        saw_usage = False
+        saw_usage = refused = False
         first_content_at: float | None = None
 
         try:
@@ -184,6 +199,7 @@ def run_with_fallback(
                 if reported:
                     tokens_in, tokens_out = reported
                     saw_usage = True
+                refused = _refused(produced)
                 text = content_of(produced)
                 buffer.append(text)
                 if on_chunk:
@@ -198,6 +214,7 @@ def run_with_fallback(
                         tokens_in += reported[0]
                         tokens_out += reported[1]
                         saw_usage = True
+                    refused = refused or _refused(piece)
                     text = content_of(piece)
                     # First NON-EMPTY chunk. Providers commonly emit an empty
                     # role-only chunk first; counting it would flatter TTFT by
@@ -208,7 +225,7 @@ def run_with_fallback(
                     if on_chunk:
                         on_chunk(text)
 
-            if not usable("".join(buffer)):
+            if refused or not usable("".join(buffer)):
                 raise UnusableReply(f"{model} sent no usable reply after {tokens_out} output tokens")
 
             ttft = round(first_content_at - started, 3) if first_content_at else None
@@ -224,6 +241,10 @@ def run_with_fallback(
                 ttft_s=ttft,
             )
 
+        except MissingAPIKey as exc:
+            no_key = exc
+            given_up.add(provider_of(model))
+
         except Exception as exc:  # noqa: BLE001 - deliberately broad; recorded below
             last_error = exc
             limited = is_rate_limited(exc)
@@ -233,10 +254,12 @@ def run_with_fallback(
                 input_tokens=tokens_in, output_tokens=tokens_out, ttft_s=None,
             ))
             if not (limited or is_missing_model(exc) or isinstance(exc, UnusableReply)):
+                given_up.add(provider_of(model))
+            log.warning("%s failed: %s", model, str(exc)[:300])
+            if not cfg.llm.fallback_on_rate_limit:
                 break
-            del position  # only the ordering mattered
 
-    raise AllModelsFailed(attempts, last_error)
+    raise AllModelsFailed(attempts, last_error or no_key)
 
 
 __all__ = [

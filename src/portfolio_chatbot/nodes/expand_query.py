@@ -41,8 +41,8 @@ def _llm_expand(question: str, cfg: AppConfig) -> str:
 
     rendered = query_expansion_prompt(cfg).format(question=question)
 
-    def call(model: str) -> str:
-        return build_llm(cfg, model).invoke(rendered).content
+    def call(model: str):
+        return build_llm(cfg, model).invoke(rendered)
 
     # A failed rewrite must not fail the turn - fall back to the raw question.
     try:

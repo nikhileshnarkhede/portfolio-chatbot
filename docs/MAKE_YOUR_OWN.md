@@ -261,6 +261,15 @@ then each question is also saved in your own Google account until it is emailed.
 On Streamlit Cloud, have something open the app at least every 12 hours, or it
 is asleep when the report is due.
 
+**Can visitors talk to the bot?**
+Yes. The microphone works without setup on a 64-bit Intel or AMD machine with
+Linux or Windows, Streamlit Cloud included. Put your own names in
+`voice.vocabulary` so they are spelled right. To let the bot read answers aloud,
+accept the terms of [NeuTTS Mini 1](https://huggingface.co/neuphonic/neutts-mini-1)
+(free below $1M yearly revenue), make a
+[token](https://huggingface.co/settings/tokens) with read access, and add
+`HF_TOKEN = "hf_..."` to your secrets. `"voice": null` turns both off.
+
 **What is "See the proof" under an answer?**
 Links to the projects, papers and certificates the answer names. They come from
 the `url` and `doi` in your `resume.txt`, and must be in your allowed links. Turn

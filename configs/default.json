@@ -259,17 +259,20 @@
   },
 
   "llm": {
+    "_provider_note": "Names that start with claude- run on Claude and need ANTHROPIC_API_KEY. Every other name runs on this provider. A model whose provider has no key is skipped, so without a Claude key the chain starts at the first Groq model.",
     "provider": "groq",
     "model_chain": [
+      "claude-haiku-5-5",
       "openai/gpt-oss-20b",
       "openai/gpt-oss-120b",
-      "qwen/qwen3.6-27b",
-      "groq/compound-mini"
+      "qwen/qwen3.8-27b"
     ],
+    "_claude_effort_note": "How long a Claude model thinks first. Thinking is billed as output and delays the first word. Claude models ignore temperature, top_p and reasoning_effort.",
+    "claude_effort": "low",
     "temperature": 0.3,
-    "_careful_note": "A job match, and questions on these routes, are what a recruiter acts on. The larger model starts there, with the stricter prompts.facts. The rest of the chain is still the fallback.",
+    "_careful_note": "A job match, and questions on these routes, are what a recruiter acts on. The models in careful_model are tried first, in order, with the stricter prompts.facts. The rest of the chain is still the fallback.",
     "careful_routes": ["job", "current_role", "experience"],
-    "careful_model": "openai/gpt-oss-120b",
+    "careful_model": ["claude-haiku-5-5", "openai/gpt-oss-120b"],
     "careful_temperature": 0.0,
     "_reasoning_effort_note": "Applies to gpt-oss models. At the default effort a job match once spent all 3,072 output tokens thinking and returned nothing.",
     "reasoning_effort": null,
@@ -283,7 +286,11 @@
     "remember_working_model": true,
 
     "_pricing_note": "USD per 1,000,000 tokens, per model. Empty means unpriced, which reports cost as 0.00 - correct for Groq's free tier. Add entries from your plan's rate card to get real cost figures; a 'default' key applies to any model not listed. Token COUNTS are always tracked regardless.",
-    "pricing": {}
+    "pricing": {
+      "claude-opus-5-6": {"input_per_1m": 4.0, "output_per_1m": 20.0},
+      "claude-sonnet-5-6": {"input_per_1m": 2.0, "output_per_1m": 10.0},
+      "claude-haiku-5-5": {"input_per_1m": 0.1, "output_per_1m": 0.5}
+    }
   },
 
   "prompts": {
@@ -486,6 +493,16 @@
       "send_at": "21:00",
       "timezone": "America/Los_Angeles",
       "notice": "Questions asked here are saved and sent to me, so I can improve the answers."
+    },
+
+    "_voice_note": "Ask by microphone, hear the answer. Listening needs an Intel or AMD computer with Linux or Windows; speaking needs HF_TOKEN in secrets, from an account that accepted the terms of huggingface.co/neuphonic/neutts-mini-1. Whatever is missing is not shown. speaker: arthur or nora. null turns both off.",
+    "voice": {
+      "speaker": "arthur",
+      "listen": "Listen",
+      "vocabulary": "Nikhilesh Narkhede, Choir Corp, Bajaj, arXiv, PyTorch, LangGraph, RAG, LLM",
+      "notice": "If you speak, your recording is turned into text in this app and is not kept.",
+      "max_seconds": 60,
+      "max_spoken_chars": 700
     },
 
     "show_proof": true

@@ -257,6 +257,7 @@ class ModelPricing(_Base):
 
 
 class LLMConfig(_Base):
+    #: Runs every model whose name does not start with "claude-".
     provider: Literal["groq"]
     model_chain: list[str] = Field(min_length=1)
     temperature: float = Field(ge=0.0, le=2.0)
@@ -264,7 +265,10 @@ class LLMConfig(_Base):
     top_p: float = Field(ge=0.0, le=1.0)
     #: Routes answered with the `facts` prompt, as a job match is, by this model.
     careful_routes: list[str] = Field(default_factory=list)
-    careful_model: str | None = None
+    #: One model, or several in the order to try them.
+    careful_model: str | list[str] | None = None
+    #: How long a Claude model thinks before it answers.
+    claude_effort: Literal["low", "medium", "high", "xhigh", "max"] = "low"
     #: How long a gpt-oss model thinks first. None leaves it to the provider.
     reasoning_effort: Literal["low", "medium", "high"] | None = None
     #: The same, for a job match and the careful routes.
@@ -279,9 +283,15 @@ class LLMConfig(_Base):
 
     @model_validator(mode="after")
     def _careful_model_is_in_the_chain(self) -> "LLMConfig":
-        if self.careful_model and self.careful_model not in self.model_chain:
-            raise ValueError(f"careful_model {self.careful_model!r} is not in model_chain")
+        for model in self.careful_models:
+            if model not in self.model_chain:
+                raise ValueError(f"careful_model {model!r} is not in model_chain")
         return self
+
+    @property
+    def careful_models(self) -> list[str]:
+        named = self.careful_model or []
+        return [named] if isinstance(named, str) else named
 
     @property
     def primary_model(self) -> str:
@@ -293,7 +303,8 @@ class LLMConfig(_Base):
 
         Ranked by parameter count parsed from the name ("120b" > "27b" > "20b"),
         falling back to the last entry. Heuristic on purpose: the free-tier
-        catalogue moves, and hardcoding a specific model would go stale. Set
+        catalogue moves, and hardcoding a specific model would go stale. Claude
+        names carry no size, so an eval is judged on Groq unless you say so. Set
         `eval.judge.model` to override.
         """
         def size(name: str) -> float:
@@ -466,6 +477,21 @@ class JobMatchConfig(_Base):
     max_chars: int = Field(gt=0)
 
 
+class VoiceConfig(_Base):
+    """Asking by microphone and hearing the answer. Both models run in the app."""
+    #: A NeuTTS voice: `arthur` or `nora` for English.
+    speaker: str = "arthur"
+    #: The button that reads an answer aloud.
+    listen: str = "Listen"
+    #: Names the listener would otherwise misspell, as plain text.
+    vocabulary: str = ""
+    #: Told to visitors before they record anything.
+    notice: str = Field(min_length=1)
+    max_seconds: int = Field(default=60, gt=0)
+    #: Longer answers are read up to here, to the end of a sentence.
+    max_spoken_chars: int = Field(default=700, gt=0, le=2000)
+
+
 class QuestionReportConfig(_Base):
     """The email that tells the owner what was asked. Uses the SMTP secrets."""
     #: Every day at this time, 24-hour clock. The app has to be awake then.
@@ -503,6 +529,8 @@ class UIConfig(_Base):
     booking: BookingConfig | None = None
     #: None never asks about a job.
     job_match: JobMatchConfig | None = None
+    #: None has no microphone and no spoken answers.
+    voice: VoiceConfig | None = None
     #: None keeps no record of what visitors ask.
     question_report: QuestionReportConfig | None = None
     #: Links under an answer to the projects, papers and certificates it names.

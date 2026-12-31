@@ -74,7 +74,7 @@ graph LR
 | `expand_query` | Widen the text used for ranking (keyword rules, LLM rewrite, or off) |
 | `route` | Map the question to `chunk_type` filters via a config-driven keyword table |
 | `retrieve` | Filtered similarity search, falling back to MMR; assemble the context |
-| `generate` | Render the prompt, call Groq, walk the model chain on rate limits |
+| `generate` | Render the prompt, call Claude or Groq, walk the model chain on rate limits |
 | `sanitize` | Strip every URL not present in the resume; append the reply to history |
 | `summarize` | Condense older turns once history outgrows the window |
 
@@ -319,7 +319,12 @@ committed.
 
 3. `streamlit run ui/app.py`
 
-The key is resolved at runtime from the first source that has one:
+To answer with Claude instead, add `ANTHROPIC_API_KEY = "sk-ant-..."` to the same
+file. Claude then answers first and the Groq models are the backup, including
+when your Claude credit runs out. Without that line nothing changes. Pick the
+Claude model in `llm.model_chain` and `llm.careful_model`.
+
+The Groq key is resolved at runtime from the first source that has one:
 
 | # | Source | Use it for |
 |---|---|---|

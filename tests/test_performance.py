@@ -149,7 +149,8 @@ def test_usage_marked_unavailable_when_provider_is_silent(cfg):
 
 # ---------------------------------------------------------------- cost
 
-def test_cost_is_zero_when_unpriced(cfg):
+def test_cost_is_zero_when_unpriced():
+    cfg = load_config(overrides=['llm.model_chain=["openai/gpt-oss-20b"]', "llm.careful_model=null"])
     usage = {"input_tokens": 1_000_000, "output_tokens": 1_000_000, "total_tokens": 2_000_000}
     result = run_with_fallback(cfg, lambda m: Streamer(["x"], usage=usage))
     assert result.usage(cfg)["cost_usd"] == 0.0

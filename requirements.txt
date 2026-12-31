@@ -29,6 +29,8 @@ langchain-core==1.6.0
 # ---- LLM provider ---------------------------------------------------
 # ChatGroq. Pulls the `groq` SDK (0.37.1) transitively.
 langchain-groq==1.1.3
+# ChatAnthropic, used only when ANTHROPIC_API_KEY is set.
+langchain-anthropic==1.7.0
 
 # ---- retrieval ------------------------------------------------------
 # langchain-community: the FAISS vectorstore wrapper.
@@ -47,6 +49,12 @@ langchain-text-splitters==1.1.2
 # unless you install a CUDA build deliberately.
 faiss-cpu==1.15.0
 sentence-transformers==6.0.0
+
+# ---- voice ----------------------------------------------------------
+# neutts: NeuTTS Mini 1, which reads answers aloud on the CPU. The small
+# install, without the [torch] extra. Brings soundfile, which also reads the
+# visitor's recording. The other half, TinyASR, is in vendor/tinyasr.
+neutts==2.1.0
 
 # ---- config ---------------------------------------------------------
 # pydantic backs config.py's validation, freezing and extra="forbid".
