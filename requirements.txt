@@ -48,6 +48,12 @@ langchain-text-splitters==1.1.2
 faiss-cpu==1.15.0
 sentence-transformers==6.0.0
 
+# ---- voice ----------------------------------------------------------
+# neutts: NeuTTS Mini 1, which reads answers aloud on the CPU. The small
+# install, without the [torch] extra. Brings soundfile, which also reads the
+# visitor's recording. The other half, TinyASR, is in vendor/tinyasr.
+neutts==2.1.0
+
 # ---- config ---------------------------------------------------------
 # pydantic backs config.py's validation, freezing and extra="forbid".
 # Already a transitive langchain-core dependency; pinned explicitly

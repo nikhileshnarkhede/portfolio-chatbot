@@ -466,6 +466,21 @@ class JobMatchConfig(_Base):
     max_chars: int = Field(gt=0)
 
 
+class VoiceConfig(_Base):
+    """Asking by microphone and hearing the answer. Both models run in the app."""
+    #: A NeuTTS voice: `arthur` or `nora` for English.
+    speaker: str = "arthur"
+    #: The button that reads an answer aloud.
+    listen: str = "Listen"
+    #: Names the listener would otherwise misspell, as plain text.
+    vocabulary: str = ""
+    #: Told to visitors before they record anything.
+    notice: str = Field(min_length=1)
+    max_seconds: int = Field(default=60, gt=0)
+    #: Longer answers are read up to here, to the end of a sentence.
+    max_spoken_chars: int = Field(default=700, gt=0, le=2000)
+
+
 class QuestionReportConfig(_Base):
     """The email that tells the owner what was asked. Uses the SMTP secrets."""
     #: Every day at this time, 24-hour clock. The app has to be awake then.
@@ -503,6 +518,8 @@ class UIConfig(_Base):
     booking: BookingConfig | None = None
     #: None never asks about a job.
     job_match: JobMatchConfig | None = None
+    #: None has no microphone and no spoken answers.
+    voice: VoiceConfig | None = None
     #: None keeps no record of what visitors ask.
     question_report: QuestionReportConfig | None = None
     #: Links under an answer to the projects, papers and certificates it names.

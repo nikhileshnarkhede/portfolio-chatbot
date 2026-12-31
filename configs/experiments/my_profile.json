@@ -55,6 +55,8 @@
         {"label": "GitHub", "url": "https://github.com/YOUR_GITHUB_USERNAME"}
       ]
     },
+    "_voice_note": "Names the microphone should spell right: yours, your employers, your tools.",
+    "voice": {"vocabulary": "YOUR FULL NAME, YOUR EMPLOYER, YOUR TOOLS"},
     "_questions_note": "Buttons on the first screen. With follow_ups empty, answers suggest the ones not asked yet.",
     "quick_actions": [
       {"group": "About me", "label": "Tell me about yourself", "question": "Tell me about yourself."},
