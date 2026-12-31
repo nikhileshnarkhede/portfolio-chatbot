@@ -43,9 +43,20 @@ _REQUEST = re.compile(
     rf"\b(?:e-?mail|mail|send|share|forward|give|get|have|see|download|attach|want|need)\s+"
     rf"{_BETWEEN}{_RESUME}(?!\s+(?:says?|lists?|mentions?|shows?))"
     rf"|\b(?:send|forward)\b[^.?!]*\b{_RESUME}"
+    rf"|\bcopy\s+of\s+(?:your|the|his|her|their|nikhilesh'?s?)\s+{_RESUME}"
     rf"|^\W*(?:your\s+)?{_RESUME}(?:\s+please)?\W*$",
     re.IGNORECASE,
 )
+#: "Send me your resuming": what the microphone, or a fast typist, makes of
+#: "resume" and "CV". Only where the resume belongs, right after "send me your",
+#: because elsewhere these are ordinary words.
+_MISHEARD = re.compile(
+    rf"\b(?:e-?mail|mail|send|share|forward|give|get|have|see|download|attach|want|need)\s+"
+    rf"{_BETWEEN}(?:a|an|the|your|his|her|their|nikhilesh'?s?|latest|updated|current|full|of)\s+"
+    r"(?:p?r[eé]\s?-?[sz](?:u|oo)m(?:\w{0,3}|[\s-]?(?:ay|eh|a|may))|résum\w{0,3}|rsume|resme|"
+    r"c\.?\s?[vd]\.?|see\s?vee?)"
+    r"(?=\W*$|[.,;?!]|\s+(?:please|to|at|by|and|over|now|via|as|in|for)\b)",
+    re.IGNORECASE)
 _ADDRESS = re.compile(
     r"(?<![\w.+%-])[a-z0-9](?:[a-z0-9_+%-]|\.(?=[a-z0-9_+%-])){0,63}"
     r"@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}(?![\w@-])",
@@ -67,7 +78,7 @@ class LimitReached(Exception):
 
 def is_request(text: str) -> bool:
     """Is this message asking for the resume file, not about what is in it?"""
-    return bool(_REQUEST.search(text))
+    return bool(_REQUEST.search(text) or _MISHEARD.search(text))
 
 
 def find_address(text: str) -> str | None:

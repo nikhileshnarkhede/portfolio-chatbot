@@ -33,6 +33,8 @@ NOW = datetime(2026, 12, 24, 11, 0, tzinfo=PACIFIC)   # a Thursday
     ("the 5th of January", date(2027, 1, 5), None),
     ("12/28 15:00", date(2026, 12, 28), time(15)),
     ("at 3", None, time(15)),
+    ("Friday at 11.30 a.m", date(2026, 12, 25), time(11, 30)),   # as the microphone writes it
+    ("tomorrow at 2.30", date(2026, 12, 25), time(14, 30)),
     ("Can we book a 30 minute call?", None, None),
     ("What did you do in May?", None, None),
     ("I have 10 projects", None, None),
@@ -52,6 +54,15 @@ def test_what_we_say_is_read_back_the_same():
         start = NOW + timedelta(hours=hours)
         wish = cb.understand(cb.say(start), NOW)
         assert (wish.day, wish.at) == (start.date(), start.time())
+
+
+@pytest.mark.parametrize("text, wanted", [
+    ("Look a call.", True), ("Can I book a car with you?", True), ("Schedule a cole tomorrow", True),
+    ("I booked a call yesterday", False), ("Did you look at call centers?", False),
+    ("What is your career goal?", False),
+])
+def test_a_misheard_request_for_a_call_still_starts_booking(text, wanted):
+    assert booking.is_request(text) is wanted
 
 
 @pytest.mark.parametrize("text, address, name", [

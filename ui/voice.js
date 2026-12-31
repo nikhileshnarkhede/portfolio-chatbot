@@ -1,8 +1,12 @@
-// Hands-free speaking, on top of the microphone in Streamlit's message box.
+// 1. Hands-free speaking, on top of the microphone in Streamlit's message box.
 //
 // One click starts it. A pause after speech sends the recording by pressing
 // Streamlit's own "Submit recording" button, which the visitor can still press
 // first. Starting to speak stops an answer that is being read aloud.
+//
+// 2. Long answers. The app sends clips that all begin at the beginning, each
+// longer than the last. When the player reaches the end of one, it goes on in the
+// longest there is.
 //
 // The button labels are Streamlit's (1.62). If an update renames them, the
 // microphone still works by hand; tests/test_voice.py says so.
@@ -36,6 +40,24 @@
     document.addEventListener("play", (event) => {
         if (listening) event.target.pause();
     }, true);
+
+    const player = () => document.querySelector(".st-key-voice_player audio");
+    function goOn() {
+        const now = player();
+        if (!now?.ended || listening) return;
+        const longest = [...document.querySelectorAll(".st-key-voice_player audio")].at(-1);
+        if (longest === now || longest.src === now.src) return;
+        const at = now.duration;
+        now.src = longest.src;   // the same player, because phones let only that one go on
+        // Streamlit rewinds its player once the new clip's length is known, so wait for that.
+        now.addEventListener("canplay", () => {
+            now.currentTime = at;
+            if (!listening) now.play().catch(() => {});
+        }, { once: true });
+    }
+    document.addEventListener("ended", goOn, true);
+    // The end can come before the next clip does.
+    new MutationObserver(goOn).observe(document.body, { childList: true, subtree: true });
 
     // Listen in on the recorder's own stream. Opening the microphone a second
     // time mutes the first on some phones.

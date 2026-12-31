@@ -491,8 +491,6 @@ class VoiceConfig(_Base):
     #: Silence after speech that sends the recording. Short cuts people off
     #: while they think; long feels like it stopped listening.
     pause_seconds: float = Field(default=2.0, ge=0.5, le=10)
-    #: Longer answers are read up to here, to the end of a sentence.
-    max_spoken_chars: int = Field(default=700, gt=0, le=2000)
 
 
 class QuestionReportConfig(_Base):

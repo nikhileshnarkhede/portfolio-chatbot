@@ -18,7 +18,10 @@ from portfolio_chatbot.resume_mail import LimitReached, SendLimiter, find_addres
     "Can you email me your resume?", "send your resume to jane@acme.com", "Resume please",
     "could I get a copy of your CV", "I'd like to see your résumé", "share the latest resume",
     "Please send over Nikhilesh's resume", "Where can I download your resume?", "CV",
-    "Can you send it, the resume I mean?",
+    "Can you send it, the resume I mean?", "I would like a copy of your resume",
+    # Misheard by the microphone.
+    "Can you send me a resuming?", "Send me your resumed.", "share your rezoom",
+    "Could you email me your CD, please?", "I want a copy of your C.V.",
 ])
 def test_requests_for_the_file_are_recognised(text):
     assert is_request(text)
@@ -29,6 +32,8 @@ def test_requests_for_the_file_are_recognised(text):
     "What does your resume say about PyTorch?", "Summarize your resume",
     "I see your resume says you know Rust", "Which computer vision projects have you built?",
     "How did you build this chatbot?", "Do you send emails?",
+    "How did training get resumed?", "Do you have a resumed training run?",
+    "Do you have a CD pipeline?", "Can you send me the results?",
 ])
 def test_questions_about_the_resume_stay_with_the_clone(text):
     assert not is_request(text)
@@ -225,3 +230,5 @@ def test_the_offer_is_hidden_until_it_can_work(mail_app, cfg, monkeypatch, tmp_p
         monkeypatch.delenv(missing)
     app.run()
     assert cfg.ui.resume_email.offer not in [b.label for b in app.button]
+    said = _say(app, "Can you send me a resuming?")   # and the model is not asked
+    assert cfg.ui.contact.email in said and "What email address" not in said

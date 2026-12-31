@@ -20,7 +20,7 @@ import re
 import sys
 import tempfile
 import threading
-import warnings
+from collections.abc import Iterator
 from pathlib import Path
 
 import numpy as np
@@ -153,22 +153,61 @@ class Speaker:
         self._name = name
         self._turn = threading.Lock()
 
-    def speak(self, text: str) -> bytes:
-        """`text` read aloud, as an MP3 file."""
+    def speak(self, text: str) -> Iterator[bytes]:
+        """`text` read aloud, as MP3 files that each start at the beginning.
+
+        The first is short, so it is ready soon. Each next one holds more, and
+        the last holds everything: a long answer is made while it is heard.
+        """
+        spoken: list[np.ndarray] = []
+        for part in parts(text):
+            # One part per turn, so a long answer does not hold up other visitors.
+            with self._turn:
+                spoken += self._model.infer_stream(part, speaker=self._name, sentences=True)
+            if spoken:
+                yield self._mp3(np.concatenate(spoken))
+
+    def _mp3(self, samples: np.ndarray) -> bytes:
         import soundfile
 
-        with self._turn, warnings.catch_warnings():
-            warnings.simplefilter("ignore")   # a sentence over 30 s is cut, which is fine here
-            chunks = list(self._model.infer_stream(text, speaker=self._name, sentences=True))
-        if not chunks:
-            return b""
         out = io.BytesIO()
-        soundfile.write(out, np.clip(np.concatenate(chunks), -1, 1),
-                        self._model.sample_rate, format="MP3")
+        soundfile.write(out, np.clip(samples, -1, 1), self._model.sample_rate, format="MP3")
         return out.getvalue()
 
 
-_TABLE_ROW = re.compile(r"^\s*\|.*$", re.MULTILINE)
+#: The model stops a sentence after 30 seconds, which is about 550 characters.
+_LONGEST_SENTENCE = 300
+_FIRST_PART, _LONGEST_PART = 200, 1600
+
+
+def _sentences(text: str) -> Iterator[str]:
+    """Whole sentences. One that is too long to say in one go is split at a comma or a space."""
+    for sentence in _SENTENCE_END.split(text):
+        while len(sentence) > _LONGEST_SENTENCE:
+            at = max(sentence.rfind(mark, 0, _LONGEST_SENTENCE) for mark in (", ", "; ", ": "))
+            if at < _LONGEST_SENTENCE // 3:
+                at = sentence.rfind(" ", 1, _LONGEST_SENTENCE)
+            at = at + 1 if at > 0 else _LONGEST_SENTENCE
+            yield sentence[:at].strip()
+            sentence = sentence[at:].strip()
+        if sentence:
+            yield sentence
+
+
+def parts(text: str) -> Iterator[str]:
+    """The text in pieces that double in size: each is made while the ones before it play."""
+    size, part = _FIRST_PART, ""
+    for sentence in _sentences(text):
+        if part and len(part) + 1 + len(sentence) > size:
+            yield part
+            size, part = min(size * 2, _LONGEST_PART), ""
+        part = f"{part} {sentence}".strip()
+    if part:
+        yield part
+
+
+_TABLE_HEAD = re.compile(r"^\s*\|.*\n\s*\|[\s:|-]+$", re.MULTILINE)
+_TABLE_ROW = re.compile(r"^\s*\|(.*?)\|?\s*$", re.MULTILINE)
 _CODE_BLOCK = re.compile(r"```.*?```", re.DOTALL)
 _LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
 _BARE_LINK = re.compile(r"<?(?:https?://|www\.)\S+")
@@ -180,28 +219,23 @@ _SYMBOL = re.compile("[\u2190-\u2bff\ufe0f\U0001f000-\U0001faff]")
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
 
-def speakable(answer: str, max_chars: int) -> str:
-    """What to read aloud from a Markdown answer, in whole sentences.
+def speakable(answer: str) -> str:
+    """The whole of a Markdown answer, as it would be said.
 
-    Tables, code and web addresses are left out: they are on the page, and
-    heard aloud they are noise.
+    Only code and web addresses are left out. A table is read row by row,
+    without its headings.
     """
-    text = _CODE_BLOCK.sub(" ", answer)
-    for pattern in (_TABLE_ROW, _RULE, _LINE_START):
+    text = _TABLE_HEAD.sub("", _CODE_BLOCK.sub(" ", answer))
+    text = _TABLE_ROW.sub(lambda row: ", ".join(
+        cell.strip() for cell in row[1].split("|") if cell.strip()), text)
+    for pattern in (_RULE, _LINE_START):
         text = pattern.sub("", text)
     text = _BARE_LINK.sub("", _LINK.sub(r"\1", text))
     text = _SYMBOL.sub("", _MARKS.sub("", _TAG.sub(" ", text)))
     # A heading or a bullet has no full stop, and without one it runs on.
     lines = [" ".join(line.split()) for line in text.splitlines()]
-    lines = [line if line[-1] in ".!?:;," else line + "." for line in lines
-             if any(c.isalnum() for c in line)]
-    kept, length = [], 0
-    for sentence in _SENTENCE_END.split(" ".join(lines)):
-        if length + len(sentence) > max_chars:
-            break
-        kept.append(sentence)
-        length += len(sentence) + 1
-    return " ".join(kept)
+    return " ".join(line if line[-1] in ".!?:;," else line + "." for line in lines
+                    if any(c.isalnum() for c in line))
 
 
-__all__ = ["HF_TOKEN_ENV", "Listener", "Speaker", "library_path", "read_recording", "speakable"]
+__all__ = ["HF_TOKEN_ENV", "Listener", "Speaker", "library_path", "parts", "read_recording", "speakable"]

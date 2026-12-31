@@ -143,8 +143,10 @@ _MONTH_DAY = re.compile(rf"\b{_MONTH}\s+(\d{{1,2}})(?:st|nd|rd|th)?\b(?!\s*(?::|
 _DAY_MONTH = re.compile(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?{_MONTH}\b", re.IGNORECASE)
 _NUMERIC = re.compile(r"\b(\d{1,2})/(\d{1,2})(?:/(?:20)?\d{2})?\b")
 _ISO = re.compile(r"\b(20\d{2})-(\d{1,2})-(\d{1,2})\b")
-_CLOCK = re.compile(r"\b(\d{1,2})(?::([0-5]\d))?\s*([ap])\.?m\b", re.IGNORECASE)
-_CLOCK_24 = re.compile(r"\b([01]?\d|2[0-3]):([0-5]\d)\b")
+#: The microphone writes half past eleven as "11.30 a.m.".
+_CLOCK = re.compile(r"(?<!\d\.)\b(\d{1,2})(?:[:.]([0-5]\d))?\s*([ap])\.?m\b", re.IGNORECASE)
+_CLOCK_24 = re.compile(r"(?:\b|(?P<dot>\b(?:at|around|by)\s+))([01]?\d|2[0-3])(?(dot)[:.]|:)([0-5]\d)\b",
+                       re.IGNORECASE)
 _BARE_HOUR = re.compile(r"\b(?:at|around|by)\s+(\d{1,2})\b(?!\s*[/:-])|^\W*(\d{1,2})\W*$",
                         re.IGNORECASE)
 _ZONE = re.compile(rf"\b({'|'.join(_ZONES)})\b", re.IGNORECASE)
@@ -168,7 +170,7 @@ def _time_in(text: str) -> time | None:
     if re.search(r"\b(?:noon|midday)\b", text, re.IGNORECASE):
         return time(12)
     if found := _CLOCK_24.search(text):
-        return time(_daytime(int(found[1]), found[1]), int(found[2]))
+        return time(_daytime(int(found[2]), found[2]), int(found[3]))
     if found := _BARE_HOUR.search(text):
         hour = int(found[1] or found[2])
         if hour <= 23:

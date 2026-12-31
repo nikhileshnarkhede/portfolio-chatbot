@@ -53,8 +53,8 @@ def notice(cfg: AppConfig) -> str:
     return cfg.ui.voice.notice if can_listen(cfg) else ""
 
 
-def hands_free(cfg: AppConfig) -> None:
-    """Put the script that notices a pause on the page."""
+def add_script(cfg: AppConfig) -> None:
+    """Put `ui/voice.js` on the page: it notices a pause and plays long answers."""
     settings = cfg.ui.voice
     script = (SCRIPT.read_text(encoding="utf-8")
               .replace("__PAUSE_MS__", str(round(settings.pause_seconds * 1000)))
@@ -81,23 +81,33 @@ def hear(cfg: AppConfig, recording) -> str | None:
 
 
 def _say(cfg: AppConfig, message: dict) -> None:
-    """Make the audio for one message and keep it there. Only the latest has any."""
-    settings = cfg.ui.voice
+    """Read one message aloud and keep the audio there. Only the latest has any.
+
+    A long answer starts to play before all of it is made. Each clip below
+    begins at the beginning and holds more than the one before. The page shows
+    only the first player; `ui/voice.js` moves it on to the longest clip.
+    """
+    transcript = st.session_state.transcript
+    clip = b""
     try:
-        text = voice.speakable(message["content"], settings.max_spoken_chars)
+        clips = _speaker(cfg.ui.voice.speaker).speak(voice.speakable(message["content"]))
         with st.spinner("Preparing the voice"):
-            audio = _speaker(settings.speaker).speak(text) if text else b""
+            clip = next(clips, b"")
+        # Streamlit starts the same sound only once a visit, and some answers repeat
+        # word for word. Empty bytes at the end, which players skip, tell them apart.
+        if clip:
+            st.audio(clip + bytes(len(transcript)), format="audio/mpeg", autoplay=True)
+        for clip in clips:
+            st.audio(clip, format="audio/mpeg")
     except Exception:
         # Usually the token, or terms nobody accepted. Trying again costs a wait each time.
         log.exception("Could not speak an answer")
         st.session_state.voice_failed = True
         st.caption(NOT_SPOKEN)
         return
-    for earlier in st.session_state.transcript:
+    for earlier in transcript:
         earlier.pop("audio", None)
-    # Streamlit starts the same sound only once a visit, and some answers repeat
-    # word for word. Empty bytes at the end, which players skip, tell them apart.
-    message["audio"] = audio and audio + bytes(len(st.session_state.transcript))
+    message["audio"] = clip
 
 
 def player(cfg: AppConfig) -> None:
@@ -107,16 +117,16 @@ def player(cfg: AppConfig) -> None:
         return
     message = transcript[-1]
     with st.container(key="voice_player"):
-        if "audio" not in message:
-            wanted = st.session_state.pop("voice_reply", False)
-            slot = st.empty()
-            if not wanted and not slot.button(cfg.ui.voice.listen, key=f"listen_{len(transcript)}",
-                                              icon=":material/volume_up:"):
-                return
+        if "audio" in message:
+            if message["audio"]:
+                st.audio(message["audio"], format="audio/mpeg")
+            return
+        wanted = st.session_state.pop("voice_reply", False)
+        slot = st.empty()
+        if wanted or slot.button(cfg.ui.voice.listen, key=f"listen_{len(transcript)}",
+                                 icon=":material/volume_up:"):
             with slot.container():
                 _say(cfg, message)
-        if message.get("audio"):
-            st.audio(message["audio"], format="audio/mpeg", autoplay=True)
 
 
-__all__ = ["can_listen", "can_speak", "hands_free", "hear", "notice", "player"]
+__all__ = ["add_script", "can_listen", "can_speak", "hear", "notice", "player"]

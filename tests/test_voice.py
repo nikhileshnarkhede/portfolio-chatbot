@@ -33,20 +33,30 @@ def test_a_recording_becomes_16_khz_mono_and_is_cut(rate, channels):
     assert samples.shape == (32_000,) and samples.dtype == np.float32
 
 
-def test_only_words_are_read_aloud():
+def test_code_and_addresses_are_not_read_aloud():
     answer = ("## Projects\n\nI built **two** [chatbots](https://github.com/x) 🚀\n\n"
-              "| Name | Tool |\n|---|---|\n| A | B |\n\n- Uses snake_case\n"
-              "- See https://example.com/a\n\n```python\nprint(1)\n```\nDone!")
-    assert voice.speakable(answer, 500) == (
+              "- Uses snake_case\n- See https://example.com/a\n\n```python\nprint(1)\n```\nDone!")
+    assert voice.speakable(answer) == (
         "Projects. I built two chatbots. Uses snake_case. See. Done!")
 
 
-def test_a_long_answer_stops_at_the_end_of_a_sentence():
-    assert voice.speakable("One two. Three four. Five six.", 21) == "One two. Three four."
+def test_a_table_is_read_row_by_row():
+    answer = "Two:\n\n| Name | Tool |\n|---|:--|\n| **A** | B |\n| C | D |\n\nThat's it."
+    assert voice.speakable(answer) == "Two: A, B. C, D. That's it."
 
 
-def test_a_table_alone_has_nothing_to_read():
-    assert voice.speakable("| a | b |\n|---|---|\n| 1 | 2 |", 500) == ""
+def test_a_long_answer_is_read_to_the_end_and_starts_with_a_short_part():
+    text = " ".join(f"Sentence number {n} is about one more thing I did." for n in range(120))
+    pieces = list(voice.parts(text))
+    assert " ".join(pieces) == text
+    assert len(pieces[0]) <= 200 and max(map(len, pieces)) <= 1600
+
+
+def test_a_sentence_too_long_for_the_model_is_split_without_losing_words():
+    for text in (", ".join(f"tool {n}" for n in range(200)), "word " * 300 + "end", "x" * 1000):
+        pieces = list(voice._sentences(text))
+        assert max(map(len, pieces)) <= 300
+        assert "".join(pieces).replace(" ", "") == text.replace(" ", "")
 
 
 class FakeSpeaker:
@@ -57,7 +67,8 @@ class FakeSpeaker:
 
     def speak(self, text):
         self.said.append(text)
-        return _wav(0.1, 24_000)
+        yield _wav(0.1, 24_000)
+        yield _wav(0.2, 24_000)
 
 
 @pytest.fixture
@@ -91,7 +102,7 @@ def test_a_typed_question_is_read_aloud_only_on_request(app):
     assert not app.exception and FakeSpeaker.said == []
     _listen_buttons(app)[0].click().run()
     assert not app.exception and FakeSpeaker.said == ["I built projects."]
-    assert app.session_state.transcript[-1]["audio"] and not _listen_buttons(app)
+    assert app.session_state.transcript[-1]["audio"] == _wav(0.2, 24_000) and not _listen_buttons(app)
 
 
 def test_a_spoken_question_is_answered_aloud(app):
