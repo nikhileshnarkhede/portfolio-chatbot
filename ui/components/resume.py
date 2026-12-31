@@ -5,8 +5,9 @@ It happens in the conversation: the visitor asks, the clone asks where to, the
 visitor types an address. These turns are answered here and never reach the
 graph, so an address is not sent to the model provider or written to `runs/`.
 
-Everything is hidden until the feature can work, meaning the resume file is in
-the repository and a sending account is in secrets.
+The offer is hidden until the feature can work, meaning the resume file is in
+the repository and a sending account is in secrets. Somebody who asks anyway is
+told where to write.
 """
 
 from __future__ import annotations
@@ -52,7 +53,7 @@ def offer(cfg: AppConfig) -> str | None:
 
 def handles(cfg: AppConfig, text: str) -> bool:
     """Is this message part of sending the resume, rather than a question?"""
-    if not available(cfg):
+    if not cfg.ui.resume_email:
         return False
     if resume_mail.is_request(text):
         return True
@@ -73,7 +74,12 @@ def reply(cfg: AppConfig, text: str) -> None:
     with st.chat_message("assistant", avatar=cfg.ui.assistant_avatar):
         status = st.empty()
         address = resume_mail.find_address(text)
-        if address:
+        if not available(cfg):
+            contact = cfg.ui.contact.email
+            answer = ("I can't email my resume from this page right now. "
+                      + (f"Write to {contact} and I'll send it to you." if contact else
+                         "Please ask me through one of my links."))
+        elif address:
             status.markdown('<p class="clone-thinking">Sending my resume</p>',
                             unsafe_allow_html=True)
             answer = _send(cfg, address)

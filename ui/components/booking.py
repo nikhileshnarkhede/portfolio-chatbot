@@ -70,6 +70,10 @@ _REQUEST = re.compile(
     r"\s+you)\b"
     r"|\blet.?s\s+(?:meet|(?:talk|chat)(?!\s+about))\b",
     re.IGNORECASE)
+#: What the microphone makes of "book a call": "look a call", "book a car".
+_MISHEARD = re.compile(
+    r"\b(?:(?:look|brook|hook|buck|cook|booker)\s+(?:an?\s+)?call"
+    r"|(?:book|schedule)\s+an?\s+(?:car|cold|cole?|coal|goal|caul|core))\b", re.IGNORECASE)
 #: "How did you schedule meetings?" is about the past, not a request.
 _PAST = re.compile(r"\b(?:did|have)\s+you\b", re.IGNORECASE)
 
@@ -114,7 +118,7 @@ _NAMES = re.compile(r"\bname(?:'s| is)\b", re.IGNORECASE)
 def is_request(text: str) -> bool:
     if _PAST.search(text):
         return False
-    if _REQUEST.search(text):
+    if _REQUEST.search(text) or _MISHEARD.search(text):
         return True
     wish = call_booking.understand(text, datetime.now())
     if _CALL_WORD.search(text) and _CLOCK.search(text):
