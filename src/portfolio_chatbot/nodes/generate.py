@@ -62,7 +62,7 @@ def generate(state: GraphState, config: RunnableConfig, *,
         }
 
     # Answers a recruiter acts on are built from resume lines the larger
-    # model picks. Left to write them, it added things.
+    # models pick. Left to write them, they added things.
     careful = matching or (state.get("route") or {}).get("rule_name") in cfg.llm.careful_routes
     lines = job_match.evidence(state.get("documents") or [], cfg) if careful else []
     job, in_job = private_topics.remove(state.get("job") or "", cfg)
@@ -102,12 +102,11 @@ def generate(state: GraphState, config: RunnableConfig, *,
         return llm.stream(rendered) if cfg.llm.streaming else llm.invoke(rendered)
 
     start_index = int(state.get("model_start_index", 0) or 0)
-    if careful and cfg.llm.careful_model:
-        start_index = cfg.llm.model_chain.index(cfg.llm.careful_model)
 
     try:
         if careful:   # it picks lines; nobody should watch that
-            result = run_with_fallback(cfg, call, start_index=start_index, usable=lambda t: build(t) is not None)
+            result = run_with_fallback(cfg, call, start_index=start_index, first=cfg.llm.careful_models,
+                                       usable=lambda t: build(t) is not None)
         else:
             result = run_with_fallback(cfg, call, start_index=start_index, on_chunk=on_chunk)
     except AllModelsFailed as exc:

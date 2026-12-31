@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from portfolio_chatbot.llm import provider
+from portfolio_chatbot.llm.fallback import AllModelsFailed, run_with_fallback
 
 #: Captured at import, BEFORE the autouse fixture below redirects the constant
 #: at every test. Without this the "is it the conventional path" test would
@@ -301,3 +302,46 @@ def test_a_placeholder_env_var_falls_through_to_a_real_key_file(monkeypatch, tmp
     monkeypatch.setenv(provider.API_KEY_ENV, "gsk_your_key_here")
     monkeypatch.setenv(provider.API_KEY_FILE_ENV, str(keyfile))
     assert provider.resolve_api_key() == "gsk_the_real_one"
+
+
+# ---------------------------------------------------------------- Claude
+
+@pytest.mark.parametrize("raw", [None, "", "sk-ant-your_key_here"])
+def test_without_a_claude_key_the_groq_models_answer(cfg, monkeypatch, raw):
+    monkeypatch.setenv(provider.API_KEY_ENV, "gsk_x")
+    monkeypatch.delenv(provider.CLAUDE_KEY_ENV, raising=False)
+    if raw is not None:
+        monkeypatch.setenv(provider.CLAUDE_KEY_ENV, raw)
+
+    def call(model):
+        provider.build_llm(cfg, model)
+        return "ok"
+
+    usual = run_with_fallback(cfg, call)
+    careful = run_with_fallback(cfg, call, first=cfg.llm.careful_models)
+    assert usual.model_used == "openai/gpt-oss-20b" and not usual.fell_back
+    assert careful.model_used == "openai/gpt-oss-120b" and not careful.fell_back
+
+
+def test_a_claude_request_has_no_settings_claude_rejects(cfg, monkeypatch):
+    monkeypatch.setenv(provider.CLAUDE_KEY_ENV, '"sk-ant-x"')
+    llm = provider.build_llm(cfg, "claude-sonnet-5-6")
+    sent = llm._get_request_payload("hi")
+    assert llm.anthropic_api_key.get_secret_value() == "sk-ant-x"
+    assert not {"temperature", "top_p", "top_k", "tool_choice"} & {k for k, v in sent.items() if v is not None}
+    assert sent["thinking"] == {"type": "adaptive"} and sent["output_config"] == {"effort": "low"}
+    assert sent["max_tokens"] == provider.CLAUDE_MAX_TOKENS
+
+
+def test_no_key_at_all_still_says_so(cfg, monkeypatch):
+    monkeypatch.delenv(provider.CLAUDE_KEY_ENV, raising=False)
+    monkeypatch.delenv(provider.API_KEY_ENV, raising=False)
+    monkeypatch.setattr(provider, "DOCKER_SECRET_PATH", Path("/nonexistent"))
+    with pytest.raises(AllModelsFailed, match=provider.API_KEY_ENV):
+        run_with_fallback(cfg, lambda m: provider.build_llm(cfg, m) and "ok")
+
+
+def test_qwen_keeps_its_thinking_out_of_the_answer(cfg, monkeypatch):
+    monkeypatch.setenv(provider.API_KEY_ENV, "gsk_x")
+    assert provider.build_llm(cfg, "qwen/qwen3.8-27b").reasoning_format == "hidden"
+    assert provider.build_llm(cfg, "openai/gpt-oss-20b").reasoning_format is None

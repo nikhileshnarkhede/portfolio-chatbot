@@ -287,15 +287,16 @@ def _failure_notice(final) -> None:
         )
     elif "401" in error or "invalid api key" in lowered or "authentication" in lowered:
         st.error(
-            "Groq rejected the API key. It is reaching the app, so this is the "
+            "The API key was rejected. It is reaching the app, so this is the "
             "key itself rather than a missing one — check for surrounding "
             "quotes or a stray newline if it came from a `.env` file."
         )
     elif "404" in error or "does not exist" in lowered or "decommission" in lowered:
         st.error(
-            "Groq does not recognise one of the models in `llm.model_chain`. "
+            "The provider does not recognise one of the models in `llm.model_chain`. "
             "Model IDs get retired; check the chain against "
-            "https://console.groq.com/docs/models."
+            "https://console.groq.com/docs/models and "
+            "https://platform.claude.com/docs/en/about-claude/models/overview."
         )
     else:
         st.error("The answer could not be generated. The details are below.")

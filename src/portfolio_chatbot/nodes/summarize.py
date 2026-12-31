@@ -56,8 +56,8 @@ def summarize(state: GraphState, config: RunnableConfig) -> dict:
         conversation=conversation, max_sentences=mem.summary_max_sentences,
     )
 
-    def call(model: str) -> str:
-        return build_llm(cfg, model).invoke(rendered).content
+    def call(model: str):
+        return build_llm(cfg, model).invoke(rendered)
 
     try:
         summary = run_with_fallback(cfg, call).text.strip() or mem.fallback_summary

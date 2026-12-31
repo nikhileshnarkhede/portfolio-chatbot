@@ -1,6 +1,10 @@
 """
 provider.py - the chat model factory.
 
+Models named `claude-...` run on Claude with `ANTHROPIC_API_KEY`, and need only
+that environment variable (or secrets.toml). Everything else runs on Groq, and
+the rest of this note is about its key.
+
 One place builds an LLM, cached per (model, sampling settings) so a Streamlit
 rerun or an eval loop does not rebuild a client per turn.
 
@@ -63,6 +67,7 @@ from langchain_core.language_models import BaseChatModel
 from ..config import AppConfig
 
 API_KEY_ENV = "GROQ_API_KEY"
+CLAUDE_KEY_ENV = "ANTHROPIC_API_KEY"
 API_KEY_FILE_ENV = "GROQ_API_KEY_FILE"
 DOCKER_SECRET_PATH = Path("/run/secrets/groq_api_key")
 
@@ -199,6 +204,30 @@ def api_key() -> str:
     return key
 
 
+def provider_of(model: str) -> str:
+    return "claude" if model.startswith("claude-") else "groq"
+
+
+def resolve_claude_key() -> str:
+    """The Claude key, or "" if there is none. Never raises."""
+    key = _unquote(os.environ.get(CLAUDE_KEY_ENV, ""))
+    return "" if _is_placeholder(key) else key
+
+
+#: Claude requires a limit, and its thinking counts towards it.
+CLAUDE_MAX_TOKENS = 8000
+
+
+@lru_cache(maxsize=8)
+def _build_claude(model: str, max_tokens: int, timeout: int, max_retries: int,
+                  key: str, effort: str) -> BaseChatModel:
+    from langchain_anthropic import ChatAnthropic
+
+    # No temperature or top_p: current Claude models reject them.
+    return ChatAnthropic(model=model, api_key=key, max_tokens=max_tokens, timeout=timeout,
+                         max_retries=max_retries, thinking={"type": "adaptive"}, effort=effort)
+
+
 @lru_cache(maxsize=8)
 def _build(provider: str, model: str, temperature: float, max_tokens: int | None,
            top_p: float, timeout: int, max_retries: int, key: str, effort: str | None = None) -> BaseChatModel:
@@ -224,6 +253,9 @@ def _build(provider: str, model: str, temperature: float, max_tokens: int | None
     # Other model families reject these values.
     if effort and "gpt-oss" in model:
         kwargs["reasoning_effort"] = effort
+    # Qwen otherwise writes its thinking into the answer.
+    if model.startswith("qwen/"):
+        kwargs["reasoning_format"] = "hidden"
 
     return ChatGroq(**kwargs)
 
@@ -231,8 +263,15 @@ def _build(provider: str, model: str, temperature: float, max_tokens: int | None
 def build_llm(cfg: AppConfig, model: str | None = None) -> BaseChatModel:
     """The chat model for `model` (default: the config's primary)."""
     llm = cfg.llm
+    model = model or llm.primary_model
+    if provider_of(model) == "claude":
+        key = resolve_claude_key()
+        if not key:
+            raise MissingAPIKey(f"{CLAUDE_KEY_ENV} is not set.")
+        return _build_claude(model, llm.max_tokens or CLAUDE_MAX_TOKENS, llm.request_timeout,
+                             llm.max_retries, key, llm.claude_effort)
     return _build(
-        llm.provider, model or llm.primary_model, llm.temperature,
+        llm.provider, model, llm.temperature,
         llm.max_tokens, llm.top_p, llm.request_timeout, llm.max_retries, api_key(),
         llm.reasoning_effort,
     )
@@ -240,9 +279,10 @@ def build_llm(cfg: AppConfig, model: str | None = None) -> BaseChatModel:
 
 def clear_cache() -> None:
     _build.cache_clear()
+    _build_claude.cache_clear()
 
 
 __all__ = [
     "build_llm", "api_key", "resolve_api_key", "parse_key_file", "clear_cache",
-    "MissingAPIKey", "API_KEY_ENV", "API_KEY_FILE_ENV", "DOCKER_SECRET_PATH",
+    "provider_of", "resolve_claude_key", "MissingAPIKey", "API_KEY_ENV", "CLAUDE_KEY_ENV", "API_KEY_FILE_ENV", "DOCKER_SECRET_PATH",
 ]

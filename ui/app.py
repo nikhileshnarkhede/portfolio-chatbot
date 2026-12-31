@@ -36,7 +36,9 @@ from portfolio_chatbot.config import load_config  # noqa: E402
 from portfolio_chatbot.llm.provider import (  # noqa: E402
     API_KEY_ENV,
     API_KEY_FILE_ENV,
+    CLAUDE_KEY_ENV,
     resolve_api_key,
+    resolve_claude_key,
 )
 from portfolio_chatbot.resume_mail import SMTP_PASSWORD_ENV, SMTP_USER_ENV  # noqa: E402
 from ui.components import (  # noqa: E402
@@ -83,12 +85,12 @@ def _load_secrets() -> bool:
     key = _secret(API_KEY_ENV, "") or resolve_api_key()
     if key:
         os.environ[API_KEY_ENV] = str(key).strip()
-    # Optional: the account that sends email, and the script that books calls.
-    for name in (SMTP_USER_ENV, SMTP_PASSWORD_ENV, SCRIPT_URL_ENV, SCRIPT_KEY_ENV):
+    # Optional: Claude, the account that sends email, and the script that books calls.
+    for name in (CLAUDE_KEY_ENV, SMTP_USER_ENV, SMTP_PASSWORD_ENV, SCRIPT_URL_ENV, SCRIPT_KEY_ENV):
         value = _secret(name)
         if value:
             os.environ[name] = str(value)
-    return bool(os.environ.get(API_KEY_ENV))
+    return bool(os.environ.get(API_KEY_ENV) or resolve_claude_key())
 
 
 def _missing_key_notice() -> None:
@@ -111,6 +113,9 @@ def _missing_key_notice() -> None:
     st.code(f'{API_KEY_ENV} = "gsk_your_actual_key"', language="toml")
     st.markdown("**3.** Restart the app:")
     st.code("streamlit run ui/app.py", language="bash")
+
+    st.markdown(f"To answer with Claude instead, add `{CLAUDE_KEY_ENV}` in the same place. "
+                "It is billed per question, and Groq stays the backup.")
 
     with st.expander("Other ways to pass the key"):
         st.markdown("**An environment variable**, which the CLI entrypoints "

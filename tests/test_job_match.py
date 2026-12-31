@@ -302,7 +302,8 @@ def test_without_a_written_answer_the_model_answers(cfg, fake_index, model, monk
 
 
 def test_an_empty_or_unreadable_match_goes_to_the_next_model(cfg, fake_index, monkeypatch):
-    replies = {cfg.llm.model_chain[1]: "", cfg.llm.model_chain[2]: "A great match!"}
+    first, second = cfg.llm.careful_models
+    replies = {first: "", second: "A great match!"}
     efforts = []
 
     class Model:
@@ -321,7 +322,7 @@ def test_an_empty_or_unreadable_match_goes_to_the_next_model(cfg, fake_index, mo
     final = run_turn(cfg, job_posting.label(POSTING), thread_id="m9", job=POSTING)
     clear_cache()
     assert "**What I can point to**" in final["answer"] and final["error"] is None
-    assert final["model_used"] == cfg.llm.model_chain[3] and len(final["model_attempts"]) == 3
+    assert final["model_used"] == "openai/gpt-oss-20b" and len(final["model_attempts"]) == 3
     assert set(efforts) == {"low"}
 
 
@@ -339,13 +340,13 @@ def test_a_bare_title_still_gets_a_full_set_of_evidence(cfg, fake_index, model):
 
 def test_a_match_starts_with_the_larger_model_and_leaves_the_usual_one_alone(cfg, fake_index, model):
     final = run_turn(cfg, "Job: ML engineer", thread_id="m5", job="ML engineer")
-    assert final["model_used"] == cfg.llm.careful_model
+    assert final["model_used"] == cfg.llm.careful_models[0]
     assert run_turn(cfg, "Hello there", thread_id="m5")["model_used"] == cfg.llm.primary_model
 
 
 def test_questions_about_jobs_get_the_strict_prompt(cfg, fake_index, model):
     final = run_turn(cfg, "What did you do in your internships?", thread_id="m6")
-    assert final["model_used"] == cfg.llm.careful_model
+    assert final["model_used"] == cfg.llm.careful_models[0]
     assert "The lines are shown to the recruiter word for word" in model.prompts[-1]
 
 

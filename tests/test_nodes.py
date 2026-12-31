@@ -192,7 +192,38 @@ def test_fallback_does_not_retry_on_a_non_rate_limit_error(cfg):
 
     with pytest.raises(AllModelsFailed):
         run_with_fallback(cfg, fn)
-    assert len(calls) == 1, "a bad key must not burn the whole chain"
+    assert calls == cfg.llm.model_chain[:2], "one try per provider, not the whole chain"
+
+
+def test_claude_out_of_credit_falls_back_to_groq(cfg):
+    def fn(model):
+        if model.startswith("claude-"):
+            raise RuntimeError("Error code: 400 - Your credit balance is too low")
+        return "answer"
+
+    result = run_with_fallback(cfg, fn)
+    assert result.model_used == "openai/gpt-oss-20b" and len(result.attempts) == 2
+
+
+def test_an_answer_claude_refuses_partway_is_not_used(cfg):
+    def fn(model):
+        if model.startswith("claude-"):
+            return iter([AIMessage(content="I was"), AIMessage(content="", response_metadata={"stop_reason": "refusal"})])
+        return "answer"
+
+    assert run_with_fallback(cfg, fn).text == "answer"
+
+
+def test_careful_models_go_first_and_the_rest_follow(cfg):
+    tried = []
+
+    def fn(model):
+        tried.append(model)
+        raise RuntimeError("429")
+
+    with pytest.raises(AllModelsFailed):
+        run_with_fallback(cfg, fn, first=cfg.llm.careful_models)
+    assert tried[:2] == cfg.llm.careful_models and sorted(tried) == sorted(cfg.llm.model_chain)
 
 
 def test_fallback_remembers_where_to_start(cfg, rate_limit_error):
