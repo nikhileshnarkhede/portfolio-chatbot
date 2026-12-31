@@ -502,8 +502,7 @@
       "vocabulary": "Nikhilesh Narkhede, Choir Corp, Bajaj, arXiv, PyTorch, LangGraph, RAG, LLM",
       "notice": "If you speak, your recording is turned into text in this app and is not kept.",
       "max_seconds": 60,
-      "pause_seconds": 2.0,
-      "max_spoken_chars": 700
+      "pause_seconds": 2.0
     },
 
     "show_proof": true

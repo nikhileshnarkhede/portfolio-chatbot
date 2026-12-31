@@ -189,7 +189,6 @@ def render_history(cfg: AppConfig) -> None:
 def take_question(cfg: AppConfig, caption: str | None = None, speak: bool = True) -> str | None:
     """Whatever the user asked this rerun: typed, spoken, or a suggested question."""
     if speak and voice.can_listen(cfg):
-        voice.hands_free(cfg)
         said = st.chat_input(caption or cfg.ui.caption, accept_audio=True, max_upload_size=10)
         # A plain string is what Streamlit's test harness sends.
         typed = said if isinstance(said, str) else said and said.text

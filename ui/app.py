@@ -203,6 +203,8 @@ def main() -> None:
             st.rerun()
 
     header.person(cfg)
+    if cfg.ui.voice:
+        voice.add_script(cfg)
 
     has_key = _load_secrets()
     report.start(cfg)
@@ -288,7 +290,7 @@ def main() -> None:
                 chat.answer(cfg, question, st.session_state.thread_id)
 
     with suggestions.container():
-        voice.player(cfg)
+        spoken = st.container()
         if job.in_progress():
             chat.replies(job.options(cfg))
         elif booking.in_progress():
@@ -296,6 +298,9 @@ def main() -> None:
         elif not resume.awaiting_address():
             chat.next_steps(cfg, resume.offer(cfg))
     booking.start_in_chat(cfg, chat.ask_next)
+    # Last, because a long answer takes a while to say and nothing should wait for it.
+    with spoken:
+        voice.player(cfg)
 
     if st.session_state.get("show_debug", cfg.ui.show_debug):
         st.divider()
