@@ -4,6 +4,8 @@ voice.py - ask by speaking, and hear the answer.
 A recording becomes text here and then goes the way of a typed question. The
 visitor sees that text as their own message, so a misheard word is visible.
 Somebody who spoke hears the answer at once; somebody who typed gets a button.
+`ui/voice.js` sends the recording after a pause, and stops an answer that is
+being read when somebody starts to speak.
 
 Either half can be missing (no build for this machine, no Hugging Face token)
 and the chatbot is then the same without it.
@@ -13,11 +15,14 @@ from __future__ import annotations
 
 import logging
 import os
+from pathlib import Path
 
 import streamlit as st
 
 from portfolio_chatbot import voice
 from portfolio_chatbot.config import AppConfig
+
+SCRIPT = Path(__file__).resolve().parents[1] / "voice.js"
 
 log = logging.getLogger(__name__)
 
@@ -46,6 +51,16 @@ def can_speak(cfg: AppConfig) -> bool:
 
 def notice(cfg: AppConfig) -> str:
     return cfg.ui.voice.notice if can_listen(cfg) else ""
+
+
+def hands_free(cfg: AppConfig) -> None:
+    """Put the script that notices a pause on the page."""
+    settings = cfg.ui.voice
+    script = (SCRIPT.read_text(encoding="utf-8")
+              .replace("__PAUSE_MS__", str(round(settings.pause_seconds * 1000)))
+              .replace("__MAX_MS__", str(settings.max_seconds * 1000)))
+    with st.container(key="voice_script"):
+        st.html(f"<script>{script}</script>", unsafe_allow_javascript=True)
 
 
 def hear(cfg: AppConfig, recording) -> str | None:
@@ -80,7 +95,9 @@ def _say(cfg: AppConfig, message: dict) -> None:
         return
     for earlier in st.session_state.transcript:
         earlier.pop("audio", None)
-    message["audio"] = audio
+    # Streamlit starts the same sound only once a visit, and some answers repeat
+    # word for word. Empty bytes at the end, which players skip, tell them apart.
+    message["audio"] = audio and audio + bytes(len(st.session_state.transcript))
 
 
 def player(cfg: AppConfig) -> None:
@@ -102,4 +119,4 @@ def player(cfg: AppConfig) -> None:
             st.audio(message["audio"], format="audio/mpeg", autoplay=True)
 
 
-__all__ = ["can_listen", "can_speak", "hear", "notice", "player"]
+__all__ = ["can_listen", "can_speak", "hands_free", "hear", "notice", "player"]

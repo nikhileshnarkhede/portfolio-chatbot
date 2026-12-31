@@ -177,6 +177,16 @@ header[data-testid="stHeader"] :is(button, a, [role="button"]) * { pointer-event
 
 .stApp .clone-thinking { color: var(--on-dark-muted); }
 
+/* the microphone: ui/voice.js marks the page while it listens */
+.stApp [data-testid="stLayoutWrapper"]:has(> .st-key-voice_script), .st-key-voice_script { display: none; }
+:root[data-voice="listening"] [data-testid="stBottomBlockContainer"]::before {
+    content: "Listening. Pause when you're done and I'll answer.";
+    display: block;
+    padding: 0 0 0.5rem 1.25rem;
+    font-size: 0.875rem;
+    color: var(--on-dark-muted);
+}
+
 /* the answer, read aloud */
 .st-key-voice_player { width: calc(100% - 2.9rem); margin-left: 2.9rem; }
 
