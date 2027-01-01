@@ -62,8 +62,8 @@ def test_a_sentence_too_long_for_the_model_is_split_without_losing_words():
 class FakeSpeaker:
     said: list[str] = []
 
-    def __init__(self, name):
-        pass
+    def __init__(self, name, own_voice=""):
+        self.is_own = bool(own_voice)
 
     def speak(self, text):
         self.said.append(text)
@@ -82,6 +82,7 @@ def app(cfg, fake_index, monkeypatch):
 
     monkeypatch.setenv("GROQ_API_KEY", "test-key")
     monkeypatch.setenv("HF_TOKEN", "test-token")
+    monkeypatch.delenv("VOICE_REPO", raising=False)
     monkeypatch.setattr("portfolio_chatbot.nodes.generate.build_llm",
                         lambda c, model=None: FakeLLM())
     from portfolio_chatbot import graph
@@ -110,6 +111,83 @@ def test_a_spoken_question_is_answered_aloud(app):
     app.session_state.voice_reply = True
     app.chat_input[0].set_value("Tell me about your projects").run()
     assert not app.exception and FakeSpeaker.said == ["I built projects."]
+
+
+def test_the_owners_voice_is_labelled_as_ai(app, cfg, monkeypatch):
+    def captions():
+        return [c.value for c in app.caption]
+
+    label = cfg.ui.voice.own_voice_label
+    app.run()
+    app.chat_input[0].set_value("Tell me about your projects").run()
+    _listen_buttons(app)[0].click().run()
+    assert label not in captions()
+
+    monkeypatch.setenv("VOICE_REPO", "me/my-voice")
+    app.chat_input[0].set_value("Tell me about your projects").run()
+    _listen_buttons(app)[0].click().run()
+    assert not app.exception and captions().count(label) == 1
+    app.run()
+    assert captions().count(label) == 1
+
+
+class FakeModel:
+    sample_rate = 24_000
+
+    def __init__(self, **_):
+        self.voices = {}
+
+    def add_voice(self, name, audio, transcript, save_as=None):
+        self.voices[name] = (str(audio), transcript)
+        if save_as:
+            save_as.write_bytes(b"MTV1")
+
+    def infer(self, text, speaker):
+        return np.zeros(2400)
+
+    def infer_stream(self, text, speaker, sentences):
+        self.used = speaker
+        yield np.zeros(2400)
+
+
+def test_the_owners_voice_comes_from_the_private_repository(monkeypatch, tmp_path):
+    (tmp_path / "my_voice.txt").write_text("What I say.\n", encoding="utf-8-sig")
+    monkeypatch.setattr("neutts.NeuTTSMini", FakeModel)
+    monkeypatch.setattr("huggingface_hub.hf_hub_download", lambda repo, name: str(tmp_path / name))
+    speaker = voice.Speaker("arthur", "me/my-voice")
+    assert list(speaker.speak("Hello.")) and speaker.is_own and speaker._model.used == "own"
+    assert speaker._model.voices["own"] == (str(tmp_path / "my_voice.mtv"), "What I say.")
+
+
+def test_without_the_owners_voice_the_stock_voice_speaks(monkeypatch):
+    def missing(*_):
+        raise FileNotFoundError("no such repository")
+
+    monkeypatch.setattr("neutts.NeuTTSMini", FakeModel)
+    monkeypatch.setattr("huggingface_hub.hf_hub_download", missing)
+    speaker = voice.Speaker("arthur", "me/my-voice")
+    assert list(speaker.speak("Hello.")) and not speaker.is_own and speaker._model.used == "arthur"
+
+
+class FakeListener:
+    def transcribe(self, samples):
+        return "What I say."
+
+
+def test_make_voice_writes_what_the_app_reads(monkeypatch, tmp_path, capsys):
+    from scripts import make_voice
+
+    recording = tmp_path / "me.wav"
+    recording.write_bytes(_wav(6, 48_000))
+    monkeypatch.setattr("neutts.NeuTTSMini", FakeModel)
+    monkeypatch.setattr(make_voice, "Listener", FakeListener)
+    monkeypatch.setattr(make_voice, "FOLDER", tmp_path / "voice")
+    monkeypatch.setenv("HF_TOKEN", "test-token")
+    assert make_voice.main([str(recording), "What I say."]) == 0
+    assert (tmp_path / "voice" / voice.VOICE_FILE).exists()
+    assert (tmp_path / "voice" / voice.VOICE_TEXT_FILE).read_text(encoding="utf-8") == "What I say."
+    assert (tmp_path / "voice" / "sample.wav").exists()
+    assert "seems to say: What I say." in capsys.readouterr().out
 
 
 def test_a_voice_that_fails_leaves_the_written_answer(app, monkeypatch):

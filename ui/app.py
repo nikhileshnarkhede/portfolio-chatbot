@@ -41,7 +41,7 @@ from portfolio_chatbot.llm.provider import (  # noqa: E402
     resolve_claude_key,
 )
 from portfolio_chatbot.resume_mail import SMTP_PASSWORD_ENV, SMTP_USER_ENV  # noqa: E402
-from portfolio_chatbot.voice import HF_TOKEN_ENV  # noqa: E402
+from portfolio_chatbot.voice import HF_TOKEN_ENV, VOICE_REPO_ENV  # noqa: E402
 from ui.components import (  # noqa: E402
     booking,
     chat,
@@ -88,9 +88,9 @@ def _load_secrets() -> bool:
     if key:
         os.environ[API_KEY_ENV] = str(key).strip()
     # Optional: Claude, the account that sends email, the script that books calls,
-    # and the token that downloads the voice.
+    # the token that downloads the voice, and where your own voice is.
     for name in (CLAUDE_KEY_ENV, SMTP_USER_ENV, SMTP_PASSWORD_ENV, SCRIPT_URL_ENV,
-                 SCRIPT_KEY_ENV, HF_TOKEN_ENV):
+                 SCRIPT_KEY_ENV, HF_TOKEN_ENV, VOICE_REPO_ENV):
         value = _secret(name)
         if value:
             os.environ[name] = str(value)

@@ -14,6 +14,7 @@ import gzip
 import hashlib
 import io
 import json
+import logging
 import os
 import platform
 import re
@@ -27,7 +28,13 @@ import numpy as np
 
 from portfolio_chatbot.config import PROJECT_ROOT
 
+log = logging.getLogger(__name__)
+
 HF_TOKEN_ENV = "HF_TOKEN"
+#: A private Hugging Face repository with the owner's voice, as `you/my-voice`.
+VOICE_REPO_ENV = "VOICE_REPO"
+#: The two files in it, which scripts/make_voice.py writes.
+VOICE_FILE, VOICE_TEXT_FILE = "my_voice.mtv", "my_voice.txt"
 LISTEN_RATE = 16_000
 
 _LIBRARY = {"linux": "libtinyasr.so", "win32": "tinyasr.dll"}
@@ -143,15 +150,33 @@ def read_recording(data: bytes, max_seconds: int) -> np.ndarray:
 # ==========================================================================
 
 class Speaker:
-    """NeuTTS Mini 1. Its files need a Hugging Face account that accepted the terms."""
+    """NeuTTS Mini 1. Its files need a Hugging Face account that accepted the terms.
 
-    def __init__(self, name: str) -> None:
+    `name` is a stock voice. With `own_voice`, a repository that `HF_TOKEN` can
+    read, it speaks in the voice kept there; `is_own` says whether that worked.
+    """
+
+    def __init__(self, name: str, own_voice: str = "") -> None:
         from neutts import NeuTTSMini
 
         # telemetry=False: visitors were not told about a usage report.
         self._model = NeuTTSMini(seed=0, n_threads=2, neural_engine="off", telemetry=False)
         self._name = name
         self._turn = threading.Lock()
+        self.is_own = False
+        if own_voice:
+            try:
+                self._add(own_voice)
+            except Exception:
+                # A stock voice is better than none. The log says why it is not theirs.
+                log.exception("Could not load the voice in %s", own_voice)
+
+    def _add(self, repo: str) -> None:
+        from huggingface_hub import hf_hub_download
+
+        file, text = (hf_hub_download(repo, name) for name in (VOICE_FILE, VOICE_TEXT_FILE))
+        self._model.add_voice("own", file, Path(text).read_text(encoding="utf-8-sig").strip())
+        self._name, self.is_own = "own", True
 
     def speak(self, text: str) -> Iterator[bytes]:
         """`text` read aloud, as MP3 files that each start at the beginning.
@@ -238,4 +263,5 @@ def speakable(answer: str) -> str:
                     if any(c.isalnum() for c in line))
 
 
-__all__ = ["HF_TOKEN_ENV", "Listener", "Speaker", "library_path", "parts", "read_recording", "speakable"]
+__all__ = ["HF_TOKEN_ENV", "VOICE_FILE", "VOICE_REPO_ENV", "VOICE_TEXT_FILE", "Listener", "Speaker",
+           "library_path", "parts", "read_recording", "speakable"]
