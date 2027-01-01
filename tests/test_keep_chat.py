@@ -12,6 +12,7 @@ from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
+from langchain_core.messages import AIMessage
 
 from portfolio_chatbot import call_booking as cb
 from portfolio_chatbot import chat_copy, resume_mail
@@ -37,6 +38,7 @@ ID = "a" * 32
     ("Forget me", {keep.FORGET}),
     ("Can you email me this questions conversation we had?", {keep.COPY}),
     ("can you e mail me the whole conversion please", {keep.COPY}),
+    ("Okay, can you email me the disconversation we had?", {keep.COPY}),
     ("Could I get a transcript of our chat?", {keep.COPY}),
     ("I'd like to have a copy of this", {keep.COPY}),
     ("Send me these questions and answers", {keep.COPY}),
@@ -249,6 +251,15 @@ def page(cfg, fake_index, monkeypatch):
         turns.append((question, more))
         return {"answer": "I built TrustGate.", "route": {"rule_name": "skills"}}
 
+    asked_model = kept["model"] = []
+
+    class Model:
+        def invoke(self, prompt):
+            message = prompt.split("Message: ")[1].split("\n")[0]
+            asked_model.append(message)
+            return AIMessage(content="COPY" if "disco version" in message else "NONE")
+
+    monkeypatch.setattr(keep, "build_llm", lambda *_a: Model())
     monkeypatch.setattr(OwnerScript, "ask", ask)
     monkeypatch.setattr(resume_mail, "send", lambda message, *_a: mails.append(message))
     monkeypatch.setattr("ui.components.chat.run_turn", run_turn)
@@ -375,6 +386,8 @@ def test_an_ordinary_question_leaves_the_exchange(page):
     visit, kept, mails, turns = page
     app = visit()
     _say(app, "I've been here before")
+    assert "No problem" in _say(app, "forget it") and not kept["model"]
+    _say(app, "I've been here before")
     assert _say(app, "Tell me about your projects") == "I built TrustGate." or "TrustGate" in _last(app)
     assert not mails and len(turns) == 1
 
@@ -387,6 +400,41 @@ def test_asking_in_words_starts_the_copy_and_not_the_model(page):
     assert "email address" in _say(app, "Can you email me this questions conversation we had?")
     _say(app, "jane@acme.com")
     assert "copy of this chat" in _say(app, _code(mails)) and len(turns) == 1
+
+
+@pytest.mark.ui
+def test_a_misheard_request_is_understood_by_its_meaning(page, monkeypatch):
+    visit, kept, mails, turns = page
+    app = visit()
+    _say(app, "Your skills?")
+    assert not kept["model"], "an ordinary question costs no extra call"
+    _say(app, "How do you save your models?")
+    assert len(turns) == 2 and len(kept["model"]) == 1
+    assert "email address" in _say(app, "Can you email me the disco version we had?")
+    assert len(kept["model"]) == 2, "asked once"
+    _say(app, "jane@acme.com")
+    assert "copy of this chat" in _say(app, _code(mails))
+    assert len(turns) == 2 and len(kept["model"]) == 2
+    assert not any("@" in message for message in kept["model"])
+
+    def down(*_a):
+        raise RuntimeError("down")
+
+    monkeypatch.setattr(keep, "build_llm", down)
+    _say(app, "Please forward the disco version")
+    assert len(turns) == 3, "without the model it is a question like any other"
+
+
+def test_an_updated_script_is_noticed_within_minutes(monkeypatch):
+    now, can = [0.0], [["remember"]]
+    monkeypatch.setattr(OwnerScript, "ask", lambda *_a, **_f: {"can": can[0]})
+    script = OwnerScript("u", "k", clock=lambda: now[0])
+    script.check()
+    assert script.can(REMEMBER) and not script.can(LOG)
+    can[0], now[0] = ["remember", "log"], 121.0
+    script.can(LOG)
+    clock.sleep(0.1)
+    assert script.can(LOG)
 
 
 @pytest.mark.ui
@@ -427,7 +475,8 @@ def test_with_an_older_script_only_the_copy_is_offered(page, cfg, monkeypatch):
     assert cfg.ui.keep_chat.copy_label in _labels(app)
     assert not {cfg.ui.keep_chat.remember_label, cfg.ui.keep_chat.returning} & _labels(app)
     assert not app.feedback
-    assert "can't do that" in _say(app, "remember me")
+    assert "can't keep notes" in _say(app, "Can you remember me?")
+    assert "email address" in _say(app, "Email me a copy of this chat and remember me for next time")
 
 
 @pytest.mark.ui

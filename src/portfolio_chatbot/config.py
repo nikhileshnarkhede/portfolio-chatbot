@@ -332,6 +332,7 @@ class PromptsConfig(_Base):
     job_match: str
     facts: str
     followup: str
+    keep_intent: str
 
 
 class MemoryConfig(_Base):

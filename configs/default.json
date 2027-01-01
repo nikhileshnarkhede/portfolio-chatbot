@@ -301,7 +301,8 @@
     "summarizer": "summarizer.v1",
     "job_match": "job_match.v1",
     "facts": "facts.v1",
-    "followup": "followup.v1"
+    "followup": "followup.v1",
+    "keep_intent": "keep_intent.v1"
   },
 
   "memory": {

@@ -24,15 +24,20 @@ import streamlit as st
 
 from portfolio_chatbot import chat_copy, resume_mail
 from portfolio_chatbot.config import PROJECT_ROOT, AppConfig
+from portfolio_chatbot.llm.fallback import run_with_fallback
+from portfolio_chatbot.llm.provider import build_llm
 from portfolio_chatbot.owner_script import REMEMBER
+from portfolio_chatbot.prompts.loader import keep_intent_prompt
 from portfolio_chatbot.visitor import Visitor
-from ui.components import codes, owner, report, resume, visitor
+from ui.components import booking, codes, owner, report, resume, visitor
 
 KIND = "keep"
 COPY, SAVE, OPEN, FORGET = "copy", "save", "open", "forget"
 COPIES_PER_VISIT = 2
 COPIES_PER_ADDRESS = 3
 COPIES_PER_DAY = 100
+#: A longer message is not a request to send the chat.
+MAX_MEANT = 200
 #: What the offer's button asks in the chat.
 ASK_COPY = "Email me a copy of this chat"
 ASK_SAVE = "remember me for next time"
@@ -40,7 +45,7 @@ ASK_SAVE = "remember me for next time"
 log = logging.getLogger(__name__)
 
 #: Also "conversion" and "conservation", as the microphone writes it. Not "chat app".
-_CHAT = (r"(?:(?:chats?|conversations?|conversions?|conservations?|transcripts?|discussions?|interview)"
+_CHAT = (r"(?:(?:chats?|(?:dis)?conversations?|conversions?|conservations?|transcripts?|discussions?|interview)"
          r"(?!\s+(?:app|apps|bot|bots|system|tool|project|assistant|agent|answers?|questions?|invite|model)\b))")
 _SEND = (r"(?:e[\s-]?mail|send|mail|forward|share|give|get|have|save|download|export|want|need|like)")
 #: What may stand between "send" and "conversation". A closed list, so that "send
@@ -79,6 +84,11 @@ _WANTS = {
         r"|(?:delete|remove|erase)\s+(?:my|the)\s+(?:note|data|info|information|details)\b)",
         re.IGNORECASE),
 }
+#: Worth asking the model about, when no pattern above fits.
+_HINT = re.compile(
+    r"\be[\s-]?mail|\bmail\b|\bsend|\bforward\b|\bcopy\b|\btranscript|\bsave\b|\bdownload|\bremember"
+    r"|\bmemori[sz]e|\brecogni[sz]e|\bforget|\bdelete|\berase|\w*convers\w*|\bchat\b|\bnext\s+time\b"
+    r"|\blast\s+time\b|\bhere\s+before\b", re.IGNORECASE)
 _STOP = re.compile(r"^\W*(?:no\s+thanks?|never\s*mind|cancel|stop|forget it)\b", re.IGNORECASE)
 
 
@@ -122,16 +132,45 @@ def _wants(text: str) -> set[str]:
     return found - {SAVE} if OPEN in found else found
 
 
+def _meant(cfg: AppConfig, text: str) -> set[str]:
+    """What an unusual or misheard message asks for, as the model reads it.
+
+    Patterns can't list every way to say this, least of all what a microphone
+    makes of it. One short call, and only when a word hints at it. Never for a
+    message with an address in it.
+    """
+    if (not _HINT.search(text) or "@" in text or len(text) > MAX_MEANT or not can_copy(cfg)
+            or resume.handles(cfg, text) or booking.handles(cfg, text)
+            or text in {q for rule in cfg.ui.follow_ups for q in rule.questions}
+            or text in {a.question for a in cfg.ui.quick_actions}):
+        return set()
+
+    def call(model: str):
+        return build_llm(cfg, model).invoke(keep_intent_prompt(cfg).format(question=text))
+
+    try:
+        word = run_with_fallback(cfg, call).text.strip(" .*\n").lower()
+    except Exception:   # no key, or every model is busy: answer it as a question
+        return set()
+    return {word} if word in _WANTS else set()
+
+
+def _asks(cfg: AppConfig, text: str) -> set[str]:
+    """`handles` and `reply` both ask, so the answer for a message is kept."""
+    last = st.session_state.get("keep_asked")
+    if not last or last[0] != text:
+        last = st.session_state.keep_asked = (text, _wants(text) or _meant(cfg, text))
+    return last[1]
+
+
 def handles(cfg: AppConfig, text: str) -> bool:
     """Is this message about keeping the chat, rather than a question?"""
     if not cfg.ui.keep_chat:
         return False
-    if _wants(text):
+    if in_progress() and ("@" in text or _STOP.search(text) or _state()["stage"] == "code"
+                          and (codes.CODE.search(text) or codes.NEW_CODE.search(text))):
         return True
-    if not in_progress():
-        return False
-    return bool("@" in text or _STOP.search(text) or _state()["stage"] == "code"
-                and (codes.CODE.search(text) or codes.NEW_CODE.search(text)))
+    return bool(_asks(cfg, text))
 
 
 # ---------- what the page offers ----------
@@ -191,14 +230,23 @@ def reply(cfg: AppConfig, text: str) -> None:
 
 
 def _answer(cfg: AppConfig, text: str) -> str:
-    wants = _wants(text)
+    step = in_progress() and ("@" in text or _STOP.search(text) or codes.NEW_CODE.search(text))
+    wants = _wants(text) if step else _asks(cfg, text)
     if not wants and _STOP.search(text):
         forget()
         return "No problem. Ask me anything else."
     if wants:
-        if not can_copy(cfg) or wants != {COPY} and not can_remember(cfg):
+        if not can_copy(cfg):
             forget()
             return "I can't do that on this page right now. You can still ask me anything."
+        if wants - {COPY} and not can_remember(cfg):
+            log.warning("Remembering is off: %s", "the Google script is an older version or was not "
+                        "reached" if owner.script() else "BOOKING_SCRIPT_URL or BOOKING_SCRIPT_KEY is missing")
+            if COPY not in wants:
+                forget()
+                return ("I can't keep notes about visitors right now. I can email you a copy of this "
+                        "chat instead: just say \"email me this chat\".")
+            wants = {COPY}
         if COPY in wants and not chat_copy.turns(st.session_state.transcript):
             return "There is nothing to send yet. Ask me something first."
         st.session_state.keep = {"wants": wants, "stage": "who", "email": None}

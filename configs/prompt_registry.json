@@ -71,6 +71,15 @@
       "description": "Rewrites a follow-up such as 'tell me more about that one' as a full question, using the conversation. Used before the search when retrieval.query_expansion.follow_ups is true. Names nobody, so forks can use it as is.",
       "evaluated": false
     },
+    "keep_intent.v1": {
+      "path": "prompts/keep_intent/v1.md",
+      "family": "keep_intent",
+      "version": 1,
+      "input_variables": ["question"],
+      "status": "active",
+      "description": "Recognizes a request for a copy of the chat, or to be remembered or forgotten, when its wording is unusual or misheard. Asked only for messages that hint at one (ui/components/keep.py). Names nobody, so forks can use it as is.",
+      "evaluated": false
+    },
     "summarizer.v1": {
       "path": "prompts/summarizer/v1.md",
       "family": "summarizer",

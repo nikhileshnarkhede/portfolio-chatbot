@@ -52,10 +52,11 @@ class OwnerScript:
     def check(self) -> None:
         try:
             self._can = frozenset(self.ask("about").get("can", ()))
-            self._check_at = self._clock() + FRESH_SECONDS
+            # An older or half set up script may be updated any minute.
+            whole = {REMEMBER, LOG} <= self._can
+            self._check_at = self._clock() + (FRESH_SECONDS if whole else RETRY_SECONDS)
         except RuntimeError:   # it answered, but doesn't know the question
             self._can = frozenset()
-            self._check_at = self._clock() + FRESH_SECONDS
             log.warning("The Google script is an older version: no notes and no learning log")
         except Exception as exc:
             log.warning("The Google script was not reached: %s", type(exc).__name__)
