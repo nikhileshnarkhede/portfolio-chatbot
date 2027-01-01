@@ -481,6 +481,8 @@ class VoiceConfig(_Base):
     """Asking by microphone and hearing the answer. Both models run in the app."""
     #: A NeuTTS voice: `arthur` or `nora` for English.
     speaker: str = "arthur"
+    #: Shown above an answer read in the owner's own voice (the VOICE_REPO secret).
+    own_voice_label: str = Field(default="An AI copy of my voice", min_length=1)
     #: The button that reads an answer aloud.
     listen: str = "Listen"
     #: Names the listener would otherwise misspell, as plain text.

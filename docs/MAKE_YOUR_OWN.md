@@ -270,6 +270,20 @@ accept the terms of [NeuTTS Mini 1](https://huggingface.co/neuphonic/neutts-mini
 [token](https://huggingface.co/settings/tokens) with read access, and add
 `HF_TOKEN = "hf_..."` to your secrets. `"voice": null` turns both off.
 
+**Can it speak in my voice?**
+Yes, from 5 to 8 seconds of you speaking in a quiet room, saved as WAV:
+
+1. `python scripts/make_voice.py recording.wav "Every word you say in it."`
+   It writes your voice, its text and a sample to listen to into `secrets/voice/`.
+   Git ignores that folder.
+2. Make a **private** model repository at https://huggingface.co/new and upload
+   `my_voice.mtv` and `my_voice.txt` to it.
+3. Add `VOICE_REPO = "your-name/my-voice"` to your secrets and restart the app.
+   Your `HF_TOKEN` must be able to read that repository.
+
+Keep these files out of your public repository: anybody who has them can make
+your voice say anything. Visitors see `voice.own_voice_label` above the answer.
+
 **What is "See the proof" under an answer?**
 Links to the projects, papers and certificates the answer names. They come from
 the `url` and `doi` in your `resume.txt`, and must be in your allowed links. Turn

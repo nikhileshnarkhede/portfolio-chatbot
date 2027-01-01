@@ -149,7 +149,8 @@ that fails on every push is a gate everyone learns to ignore.
 
 ## scripts/
 
-`ingest.py` · `run_eval.py` · `sweep.py` · `serve.py` (preflight + launch)
+`ingest.py` · `run_eval.py` · `sweep.py` · `serve.py` (preflight + launch) ·
+`make_voice.py` (your own voice from a recording)
 
 ## tests/ — 380
 

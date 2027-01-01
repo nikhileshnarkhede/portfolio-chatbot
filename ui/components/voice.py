@@ -36,8 +36,8 @@ def _listener() -> voice.Listener:
 
 
 @st.cache_resource(show_spinner=False)
-def _speaker(name: str) -> voice.Speaker:
-    return voice.Speaker(name)
+def _speaker(name: str, own_voice: str) -> voice.Speaker:
+    return voice.Speaker(name, own_voice)
 
 
 def can_listen(cfg: AppConfig) -> bool:
@@ -90,12 +90,15 @@ def _say(cfg: AppConfig, message: dict) -> None:
     transcript = st.session_state.transcript
     clip = b""
     try:
-        clips = _speaker(cfg.ui.voice.speaker).speak(voice.speakable(message["content"]))
+        speaker = _speaker(cfg.ui.voice.speaker, os.environ.get(voice.VOICE_REPO_ENV, ""))
+        message["own_voice"] = speaker.is_own
+        clips = speaker.speak(voice.speakable(message["content"]))
         with st.spinner("Preparing the voice"):
             clip = next(clips, b"")
         # Streamlit starts the same sound only once a visit, and some answers repeat
         # word for word. Empty bytes at the end, which players skip, tell them apart.
         if clip:
+            _label(cfg, message)
             st.audio(clip + bytes(len(transcript)), format="audio/mpeg", autoplay=True)
         for clip in clips:
             st.audio(clip, format="audio/mpeg")
@@ -110,6 +113,12 @@ def _say(cfg: AppConfig, message: dict) -> None:
     message["audio"] = clip
 
 
+def _label(cfg: AppConfig, message: dict) -> None:
+    """Nobody should take the copied voice for a recording of the person."""
+    if message.get("own_voice"):
+        st.caption(cfg.ui.voice.own_voice_label)
+
+
 def player(cfg: AppConfig) -> None:
     """Under the latest answer: its audio, or the button that makes it."""
     transcript = st.session_state.transcript
@@ -119,6 +128,7 @@ def player(cfg: AppConfig) -> None:
     with st.container(key="voice_player"):
         if "audio" in message:
             if message["audio"]:
+                _label(cfg, message)
                 st.audio(message["audio"], format="audio/mpeg")
             return
         wanted = st.session_state.pop("voice_reply", False)
