@@ -169,18 +169,25 @@ def test_without_the_owners_voice_the_stock_voice_speaks(monkeypatch):
     assert list(speaker.speak("Hello.")) and not speaker.is_own and speaker._model.used == "arthur"
 
 
-def test_make_voice_writes_what_the_app_reads(monkeypatch, tmp_path):
+class FakeListener:
+    def transcribe(self, samples):
+        return "What I say."
+
+
+def test_make_voice_writes_what_the_app_reads(monkeypatch, tmp_path, capsys):
     from scripts import make_voice
 
     recording = tmp_path / "me.wav"
     recording.write_bytes(_wav(6, 48_000))
     monkeypatch.setattr("neutts.NeuTTSMini", FakeModel)
+    monkeypatch.setattr(make_voice, "Listener", FakeListener)
     monkeypatch.setattr(make_voice, "FOLDER", tmp_path / "voice")
     monkeypatch.setenv("HF_TOKEN", "test-token")
     assert make_voice.main([str(recording), "What I say."]) == 0
     assert (tmp_path / "voice" / voice.VOICE_FILE).exists()
     assert (tmp_path / "voice" / voice.VOICE_TEXT_FILE).read_text(encoding="utf-8") == "What I say."
     assert (tmp_path / "voice" / "sample.wav").exists()
+    assert "seems to say: What I say." in capsys.readouterr().out
 
 
 def test_a_voice_that_fails_leaves_the_written_answer(app, monkeypatch):

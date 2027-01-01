@@ -21,7 +21,13 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
-from portfolio_chatbot.voice import HF_TOKEN_ENV, VOICE_FILE, VOICE_TEXT_FILE  # noqa: E402
+from portfolio_chatbot.voice import (  # noqa: E402
+    HF_TOKEN_ENV,
+    VOICE_FILE,
+    VOICE_TEXT_FILE,
+    Listener,
+    read_recording,
+)
 
 FOLDER = ROOT / "secrets" / "voice"
 SAMPLE = ("Thanks for stopping by. I work on predictive maintenance, language models and "
@@ -40,6 +46,15 @@ def _load_token() -> bool:
     return bool(os.environ.get(HF_TOKEN_ENV))
 
 
+def _print_heard(recording: Path) -> None:
+    """What the app's own listener hears: a word that is off ruins the voice."""
+    try:
+        heard = Listener().transcribe(read_recording(recording.read_bytes(), max_seconds=20))
+        print(f"The recording seems to say: {heard}\nIf your text differs, fix it and run this again.")
+    except Exception as error:   # only a help: the voice can be made without it
+        print(f"Could not check the words ({error}).")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Make the clone's voice from a recording of you.")
     parser.add_argument("recording", type=Path, help="5 to 8 seconds of speech, as WAV, FLAC or MP3")
@@ -53,6 +68,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{HF_TOKEN_ENV} is missing. Put it in .streamlit/secrets.toml.")
         return 1
 
+    _print_heard(args.recording)
     import soundfile
     from neutts import NeuTTSMini
 
