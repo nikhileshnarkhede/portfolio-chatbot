@@ -21,7 +21,8 @@ import re
 import sys
 import tempfile
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from contextlib import closing
 from pathlib import Path
 
 import numpy as np
@@ -178,19 +179,29 @@ class Speaker:
         self._model.add_voice("own", file, Path(text).read_text(encoding="utf-8-sig").strip())
         self._name, self.is_own = "own", True
 
-    def speak(self, text: str) -> Iterator[bytes]:
-        """`text` read aloud, as MP3 files that each start at the beginning.
+    def speak(self, pieces: list[str], made: list[np.ndarray],
+              tick: Callable[[], object] = lambda: None) -> Iterator[bytes]:
+        """`parts` of a text read aloud, as MP3 files that each start at the beginning.
 
         The first is short, so it is ready soon. Each next one holds more, and
         the last holds everything: a long answer is made while it is heard.
+
+        `made` collects the sound of each part. Given again after a stop, it saves
+        making those twice. `tick` is called several times a second and may raise
+        to stop: a visitor who interrupts should not wait for the part to end.
         """
-        spoken: list[np.ndarray] = []
-        for part in parts(text):
-            # One part per turn, so a long answer does not hold up other visitors.
-            with self._turn:
-                spoken += self._model.infer_stream(part, speaker=self._name, sentences=True)
-            if spoken:
-                yield self._mp3(np.concatenate(spoken))
+        for n, part in enumerate(pieces):
+            if n == len(made):
+                # One part per turn, so a long answer does not hold up other visitors.
+                with self._turn, closing(self._model.infer_stream(
+                        part, speaker=self._name, sentences=True)) as chunks:
+                    sound = [np.zeros(0, dtype=np.float32)]
+                    for chunk in chunks:
+                        sound.append(chunk)
+                        tick()
+                made.append(np.concatenate(sound))
+            if sum(map(len, made[:n + 1])):
+                yield self._mp3(np.concatenate(made[:n + 1]))
 
     def _mp3(self, samples: np.ndarray) -> bytes:
         import soundfile
@@ -203,6 +214,8 @@ class Speaker:
 #: The model stops a sentence after 30 seconds, which is about 550 characters.
 _LONGEST_SENTENCE = 300
 _FIRST_PART, _LONGEST_PART = 200, 1600
+#: In a conversation, a quick first sentence matters more.
+FIRST_PART_LIVE = 80
 
 
 def _sentences(text: str) -> Iterator[str]:
@@ -219,9 +232,9 @@ def _sentences(text: str) -> Iterator[str]:
             yield sentence
 
 
-def parts(text: str) -> Iterator[str]:
+def parts(text: str, first: int = _FIRST_PART) -> Iterator[str]:
     """The text in pieces that double in size: each is made while the ones before it play."""
-    size, part = _FIRST_PART, ""
+    size, part = first, ""
     for sentence in _sentences(text):
         if part and len(part) + 1 + len(sentence) > size:
             yield part
@@ -263,5 +276,41 @@ def speakable(answer: str) -> str:
                     if any(c.isalnum() for c in line))
 
 
-__all__ = ["HF_TOKEN_ENV", "VOICE_FILE", "VOICE_REPO_ENV", "VOICE_TEXT_FILE", "Listener", "Speaker",
-           "library_path", "parts", "read_recording", "speakable"]
+# ==========================================================================
+# A live conversation
+# ==========================================================================
+
+_FILLER = (r"(?:u+h+|u+m+|m+|h+m+|mm+|hmm+|ah+|oh|hm|uh[\s-]*huh|mm+[\s-]*hmm*|yeah|yep|yes|ok|okay|right|"
+           r"sure|cool|nice|great|good|wow|i see|got it|makes sense|interesting|perfect|exactly)")
+_ONLY_FILLER = re.compile(rf"\W*{_FILLER}(?:\W+{_FILLER})*\W*", re.IGNORECASE)
+_STOP_WORD = (r"(?:stop|wait|hold on|hang on|pause|enough|that.?s enough|one second|one moment|a second|"
+              r"just|please|ok|okay|sorry|thanks|thank you|no|talking)")
+_ONLY_STOP = re.compile(rf"\W*{_STOP_WORD}(?:\W+{_STOP_WORD})*\W*", re.IGNORECASE)
+
+
+def is_filler(text: str) -> bool:
+    """"Mm-hmm", "okay, got it": what a listener says without wanting the turn."""
+    return bool(_ONLY_FILLER.fullmatch(text))
+
+
+def is_stop(text: str) -> bool:
+    """"Wait, hold on": be quiet, with nothing to answer."""
+    return bool(_ONLY_STOP.fullmatch(text))
+
+
+def is_echo(text: str, answer: str) -> bool:
+    """Whether the microphone heard the clone itself. Needs two words to tell.
+
+    It is usually only two or three, because hearing them stops the clone.
+    """
+    heard, said = (re.findall(r"[a-z0-9]+", t.lower()) for t in (text, answer))
+    if len(heard) < 2:
+        return False
+    known = set(zip(said, said[1:]))
+    pairs = list(zip(heard, heard[1:]))
+    return sum(pair in known for pair in pairs) >= 0.7 * len(pairs)
+
+
+__all__ = ["FIRST_PART_LIVE", "HF_TOKEN_ENV", "VOICE_FILE", "VOICE_REPO_ENV", "VOICE_TEXT_FILE",
+           "Listener", "Speaker", "is_echo", "is_filler", "is_stop", "library_path", "parts",
+           "read_recording", "speakable"]

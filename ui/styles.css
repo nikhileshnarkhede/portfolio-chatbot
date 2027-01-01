@@ -187,6 +187,9 @@ header[data-testid="stHeader"] :is(button, a, [role="button"]) * { pointer-event
     color: var(--on-dark-muted);
 }
 
+/* one microphone at a time: the live interview has its own (ui/live.js) */
+:root[data-live] [data-testid="stChatInput"] button[aria-label="Start recording"] { display: none; }
+
 /* the answer, read aloud. Players after the first hold the rest of a long one. */
 [data-testid="stElementContainer"]:has(audio) ~ [data-testid="stElementContainer"]:has(audio) { display: none; }
 .st-key-voice_player { width: calc(100% - 2.9rem); margin-left: 2.9rem; }
