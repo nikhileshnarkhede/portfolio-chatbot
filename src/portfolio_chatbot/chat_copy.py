@@ -39,6 +39,13 @@ def turns(transcript: list[dict]) -> list[dict]:
     return [m for m in transcript if m.get("kind") not in PRIVATE]
 
 
+def rows(transcript: list[dict]) -> list[tuple[str, str, float]]:
+    """Each question with its reply and when it was asked."""
+    said = turns(transcript)
+    return [(plain(q["content"]), plain(a["content"]), q.get("at", 0))
+            for q, a in zip(said, said[1:]) if q["role"] == "user" and a["role"] == "assistant"]
+
+
 def build_message(transcript: list[dict], subject: str, intro: list[str], outro: list[str],
                   name: str, sender: str, reply_to: str, recipient: str,
                   resume: tuple[Path, str] | None = None) -> EmailMessage:
@@ -59,4 +66,4 @@ def build_message(transcript: list[dict], subject: str, intro: list[str], outro:
     return message
 
 
-__all__ = ["PRIVATE", "build_message", "plain", "turns"]
+__all__ = ["PRIVATE", "build_message", "plain", "rows", "turns"]

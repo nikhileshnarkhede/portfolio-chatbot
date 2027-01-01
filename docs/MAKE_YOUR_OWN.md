@@ -252,7 +252,7 @@ and allow the new access. Then choose **Deploy**, **Manage deployments**, the pe
 **New version**, **Deploy**. The URL and the key stay the same.
 
 Keep the key private: anyone with both values can see your free times, book
-calls, and read the questions, the learning log and the notes about visitors. To change it, delete `KEY` under
+calls, and read the questions, the learning log and the notes about visitors, and delete a visitor's spreadsheet. To change it, delete `KEY` under
 Script Properties and run `setup` again. Without these secrets, or without
 the email account, the bot gives your booking link instead.
 
@@ -285,9 +285,15 @@ few questions the bot offers two things, each only after a code sent to the visi
 address is typed back:
 
 - **A copy by email.** Needs `SMTP_USER` and `SMTP_PASSWORD`.
-- **Remember me.** Also needs the script. A short note is kept for 180 days: role,
-  company, must-haves and topics, filed under a scrambled form of the address. The next
-  time they say "I've been here before". "Forget me" deletes it.
+- **Remember me.** Also needs the script. Each person gets a spreadsheet of their own in
+  the folder "Chatbot visitors" in your Drive, named after their email address, with one
+  row for each question and its reply. Later visits are added to it. The next time they
+  say "I've been here before", and the bot knows their role, company, must-haves and topics.
+
+"Forget me" deletes the whole spreadsheet for good. So does the script 180 days after their
+last visit, the next time the bot runs, or when there are more than 200 people: the one
+seen longest ago goes first. To forget somebody yourself, delete their spreadsheet.
+`remember_note` tells visitors what is kept before they agree, so keep it true.
 
 **Can visitors talk to the bot?**
 Yes. The microphone works without setup on a 64-bit Intel or AMD machine with

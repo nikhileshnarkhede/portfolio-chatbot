@@ -90,16 +90,58 @@ def test_the_copy_leaves_out_addresses_and_codes_and_reads_well():
 # ---------- the script in the owner's account ----------
 
 def test_the_script_says_what_it_can_do_and_makes_its_sheet_in_setup():
-    assert _script([{"action": "about"}])["answers"] == [{"can": ["remember"]}]
+    assert _script([{"action": "about"}])["answers"] == [{"can": ["people"]}]
     done = _script([{"action": "about"}], setup=True)
-    assert done["answers"] == [{"can": ["remember", "log"]}]
+    assert done["answers"] == [{"can": ["people", "log"]}]
     assert done["sheet"][0][0] == "Time" and done["store"]["KEY"] == "k", "the key stays"
+
+
+def test_each_person_has_a_spreadsheet_with_a_row_for_each_question():
+    def rows(*questions):
+        return [[q, "A", NOW.timestamp()] for q in questions]
+
+    done = _script([
+        {"action": "remember", "id": ID, "email": "Jane@Acme.com", "note": {}, "rows": rows("=1+1", "Two")},
+        {"action": "remember", "id": "b" * 32, "email": "bob@x.co", "note": {}, "rows": rows("Hi")},
+        {"action": "remember", "id": ID, "note": {}, "rows": rows("Three")},
+        {"action": "remember", "id": ID, "email": "jane@acme.com", "note": {}, "rows": rows("Later")}])
+    folder, jane, bob = done["files"].values()
+    assert folder["name"] == "Chatbot visitors" and jane["parents"] == bob["parents"] == ["f1"]
+    assert jane["name"] == "jane@acme.com" and bob["name"] == "bob@x.co"
+    assert jane["rows"][0] == ["Question", "AI reply", "Time"]
+    assert [r[0] for r in jane["rows"][1:]] == ["=1+1", "Two", "Three", "Later"] and len(bob["rows"]) == 2
+    assert jane["rows"][1][1] == "A" and jane["rows"][1][2].startswith("2026-12-24")
+
+
+@pytest.mark.parametrize("how", ["trash", "delete", "forget me"])
+def test_a_deleted_person_stays_deleted_until_they_ask_again(how):
+    ask = {"action": "remember", "id": ID, "note": {}, "rows": [["Q", "A", 1]]}
+    first = _script([{**ask, "email": "jane@acme.com"}])
+    files, asks = first["files"], [{"action": "recall", "id": ID}, ask, {**ask, "email": "jane@acme.com"}]
+    if how == "trash":
+        files["f2"]["trashed"] = True
+    elif how == "delete":
+        del files["f2"]
+    else:
+        asks.insert(0, {"action": "unremember", "id": ID})
+    done = _script(asks, store=first["store"], files=files)
+    assert done["answers"][-3:] == [{"note": None}, {"remembered": False}, {"remembered": True}]
+    assert sum(f["name"] == "jane@acme.com" and not f.get("trashed") for f in done["files"].values()) == 1
+
+
+def test_a_failed_deletion_can_be_tried_again():
+    first = _script([{"action": "remember", "id": ID, "email": "jane@acme.com", "note": {}}])
+    down = _script([{"action": "unremember", "id": ID}], store=first["store"], files=first["files"],
+                   driveDown=True)
+    assert down["answers"] == [{"error": "failed"}] and "f2" in down["files"]
+    again = _script([{"action": "unremember", "id": ID}], store=down["store"], files=down["files"])
+    assert again["answers"] == [{"forgotten": True}] and list(again["files"]) == ["f1"]
 
 
 def test_the_script_keeps_returns_and_deletes_a_note():
     note = {"role": "ML engineer"}
     answers = _script([
-        {"action": "remember", "id": ID, "note": note}, {"action": "recall", "id": ID},
+        {"action": "remember", "id": ID, "email": "jane@acme.com", "note": note}, {"action": "recall", "id": ID},
         {"action": "kept"}, {"action": "unremember", "id": ID}, {"action": "recall", "id": ID},
         {"action": "recall", "id": "KEY"}, {"action": "remember", "id": "../KEY", "note": note},
         {"action": "remember", "id": ID, "note": {"x": "y" * 4000}}])["answers"]
@@ -109,14 +151,18 @@ def test_the_script_keeps_returns_and_deletes_a_note():
     assert answers[6] == answers[7] == {"error": "request"}
 
 
-def test_old_notes_expire_and_the_oldest_make_room():
-    def kept(days):
-        return json.dumps({"saved": NOW.timestamp() - days * 86400, "note": {}})
+def test_old_people_expire_and_the_oldest_make_room():
+    def kept(days, file):
+        return json.dumps({"saved": NOW.timestamp() - days * 86400, "note": {}, "file": file})
 
-    store = {f"V{i:032x}": kept(i / 10) for i in range(1, 201)} | {"V" + "f" * 32: kept(181)}
-    done = _script([{"action": "recall", "id": "f" * 32}, {"action": "remember", "id": ID, "note": {}}],
-                   store=store)
+    store = {f"V{i:032x}": kept(i / 10, f"p{i}") for i in range(1, 201)} | {"V" + "f" * 32: kept(181, "old")}
+    files = {json.loads(v)["file"]: {"name": "x", "rows": []} for v in store.values()}
+    assert "old" not in _script([{"action": "about"}], store=store, files=files)["files"]
+    done = _script([{"action": "recall", "id": "f" * 32},
+                    {"action": "remember", "id": ID, "email": "jane@acme.com", "note": {}}],
+                   store=store, files=files)
     assert done["answers"][0] == {"note": None}
+    assert "old" not in done["files"] and "p200" not in done["files"] and "p199" in done["files"]
     notes = [k for k in done["store"] if k.startswith("V")]
     assert len(notes) == 200 and f"V{200:032x}" not in notes and "V" + "f" * 32 not in notes
 
@@ -228,18 +274,25 @@ def page(cfg, fake_index, monkeypatch):
     monkeypatch.setenv(cb.SCRIPT_URL_ENV, cb.SCRIPT_URL_PREFIX + "x")
     for name in ("GROQ_API_KEY", "SMTP_USER", "SMTP_PASSWORD", cb.SCRIPT_KEY_ENV):
         monkeypatch.setenv(name, "me@example.com")
-    kept, mails, turns = {"notes": {}, "log": {}, "votes": {}}, [], []
+    kept, mails, turns = {"notes": {}, "chats": {}, "log": {}, "votes": {}}, [], []
 
     def ask(self, action, **f):
         if action == "about":
-            return {"can": ["remember", "log"]}
+            return {"can": ["people", "log"]}
         if action == "remember":
+            if not f["email"] and f["id"] not in kept["notes"]:
+                return {"remembered": False}
             kept["notes"][f["id"]] = f["note"]
+            if f["email"]:
+                kept["chats"].setdefault(f["id"], [f["email"]])
+            kept["chats"][f["id"]] += [(q, a) for q, a, _at in f["rows"]]
+            return {"remembered": True}
         elif action == "recall":
             note = kept["notes"].get(f["id"])
             return {"note": note, "saved": NOW.timestamp()} if note else {"note": None}
         elif action == "unremember":
             kept["notes"].pop(f["id"], None)
+            kept["chats"].pop(f["id"], None)
         elif action == "log":
             kept["log"][f["id"]] = f["entry"]
         elif action == "vote":
@@ -321,21 +374,27 @@ def test_one_code_covers_the_copy_and_the_note_and_they_are_known_next_time(page
     assert copy["To"] == "jane@acme.com" and "Your papers?" in body and "I built TrustGate." in body
     assert "6-digit" not in body
     (note,) = kept["notes"].values()
-    assert note["company"] == "Acme" and "jane" not in json.dumps(kept["notes"]).lower()
+    assert note["company"] == "Acme"
+    (chat,) = kept["chats"].values()
+    assert chat[0] == "jane@acme.com" and [q for q, _ in chat[1:]] == [
+        "Hi, I'm Jane from Acme. Your skills?", "Your projects?", "Your papers?"]
+    assert chat[1][1] == "I built TrustGate."
     assert text.copy_label not in _labels(app), "offered once"
     asked = len(turns)
 
     again = visit()
     assert "Which email" in _click(again, text.returning)
     _say(again, "jane@acme.com")
-    assert "don't have a note" not in _last(again) and "Acme" not in _last(again), "only after the code"
+    assert "don't have anything" not in _last(again) and "Acme" not in _last(again), "only after the code"
     answer = _say(again, _code(mails))
     assert answer.startswith("Welcome back") and "Acme" in answer and "TrustGate" in answer
     assert len(turns) == asked
     _say(again, "What else?")
     assert "been here before" in turns[-1][1]["visitor"]
+    clock.sleep(0.1)
+    assert chat[-1] == ("What else?", "I built TrustGate.") and len(chat) == 5, "the same spreadsheet"
 
-    assert "deleted" in _say(again, "forget me") and not kept["notes"]
+    assert "deleted" in _say(again, "forget me") and not kept["notes"] and not kept["chats"]
     _say(again, "And more?")
     clock.sleep(0.1)
     assert not kept["notes"], "deleted stays deleted"
@@ -364,6 +423,59 @@ def test_a_remembered_job_is_known_until_another_is_named(page):
 
 
 @pytest.mark.ui
+def test_what_is_kept_is_said_before_it_is_kept(page, cfg):
+    visit, kept, mails, _ = page
+    note = cfg.ui.keep_chat.remember_note
+    assert "email address" in note and "whole chat" in note and "forget me" in note
+    app = visit()
+    assert note in _say(app, "remember me")
+    _say(app, "no thanks")
+
+    app = visit()
+    _say(app, "Your skills?")
+    _say(app, "email me this chat")
+    _say(app, "jane@acme.com")
+    _say(app, _code(mails))
+    assert note in _say(app, "remember me") and not kept["chats"], "proven, but not told yet"
+    assert "No problem" in _say(app, "No thanks") and not kept["chats"]
+    _say(app, "remember me")
+    assert kept["chats"], "asked again after reading it"
+
+    app = visit()
+    _say(app, "Your skills?")
+    _say(app, "email me this chat")
+    _say(app, "amy@acme.com")
+    _say(app, _code(mails))
+    _say(app, "remember me")
+    _say(app, "ok tell me about your projects")
+    assert len(kept["chats"]) == 1, "a question is not a yes"
+    _say(app, "and remember me")
+    assert len(kept["chats"]) == 2
+
+
+@pytest.mark.ui
+def test_a_row_that_failed_is_saved_with_the_next(page, monkeypatch):
+    visit, kept, mails, _ = page
+    app = visit()
+    _say(app, "remember me")
+    _say(app, "jane@acme.com")
+    _say(app, _code(mails))
+    works = OwnerScript.ask
+
+    def down(*_a, **_f):
+        raise OSError
+
+    monkeypatch.setattr(OwnerScript, "ask", down)
+    _say(app, "One?")
+    clock.sleep(0.1)
+    monkeypatch.setattr(OwnerScript, "ask", works)
+    _say(app, "Two?")
+    clock.sleep(0.1)
+    (chat,) = kept["chats"].values()
+    assert [q for q, _ in chat[1:]] == ["One?", "Two?"]
+
+
+@pytest.mark.ui
 def test_a_wrong_code_or_another_address_opens_nothing(page):
     visit, kept, mails, turns = page
     script = OwnerScript("u", "me@example.com")
@@ -374,7 +486,7 @@ def test_a_wrong_code_or_another_address_opens_nothing(page):
     wrong = f"{(int(_code(mails)) + 1) % 10**6:06}"
     assert "isn't the code" in _say(app, wrong)
     _say(app, "bob@acme.com")
-    assert "don't have a note" in _say(app, _code(mails))
+    assert "don't have anything" in _say(app, _code(mails))
     _say(app, "I've been here before")   # bob is proven, jane is not
     assert "Acme" not in _last(app)
     _say(app, "forget me")
@@ -426,12 +538,12 @@ def test_a_misheard_request_is_understood_by_its_meaning(page, monkeypatch):
 
 
 def test_an_updated_script_is_noticed_within_minutes(monkeypatch):
-    now, can = [0.0], [["remember"]]
+    now, can = [0.0], [["people"]]
     monkeypatch.setattr(OwnerScript, "ask", lambda *_a, **_f: {"can": can[0]})
     script = OwnerScript("u", "k", clock=lambda: now[0])
     script.check()
     assert script.can(REMEMBER) and not script.can(LOG)
-    can[0], now[0] = ["remember", "log"], 121.0
+    can[0], now[0] = ["people", "log"], 121.0
     script.can(LOG)
     clock.sleep(0.1)
     assert script.can(LOG)
@@ -475,7 +587,7 @@ def test_with_an_older_script_only_the_copy_is_offered(page, cfg, monkeypatch):
     assert cfg.ui.keep_chat.copy_label in _labels(app)
     assert not {cfg.ui.keep_chat.remember_label, cfg.ui.keep_chat.returning} & _labels(app)
     assert not app.feedback
-    assert "can't keep notes" in _say(app, "Can you remember me?")
+    assert "can't remember visitors" in _say(app, "Can you remember me?")
     assert "email address" in _say(app, "Email me a copy of this chat and remember me for next time")
 
 

@@ -2,9 +2,11 @@
 keep.py - let a visitor take the conversation with them.
 
 Two things, each only when they ask for it: an email with a copy of the chat, and
-a short note so the clone knows them next time. One code sent to their address
-covers both. Coming back, and having the note deleted, work the same way: nobody
-sees or deletes a note by typing somebody else's address.
+being known next time. For that their address and the whole chat are kept, in a
+spreadsheet of their own in the owner's Drive, and they are told so before they
+agree. One code sent to their address covers both. Coming back, and having it all
+deleted, work the same way: nobody opens or deletes anything by typing somebody
+else's address.
 
 These turns are answered here and never reach the graph, so an address is not
 sent to the model provider, `runs/`, the question report or the learning log.
@@ -15,7 +17,8 @@ from __future__ import annotations
 import logging
 import os
 import re
-import threading
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from datetime import datetime
 from html import escape
 from zoneinfo import ZoneInfo
@@ -26,7 +29,7 @@ from portfolio_chatbot import chat_copy, resume_mail
 from portfolio_chatbot.config import PROJECT_ROOT, AppConfig
 from portfolio_chatbot.llm.fallback import run_with_fallback
 from portfolio_chatbot.llm.provider import build_llm
-from portfolio_chatbot.owner_script import REMEMBER
+from portfolio_chatbot.owner_script import REMEMBER, OwnerScript
 from portfolio_chatbot.prompts.loader import keep_intent_prompt
 from portfolio_chatbot.visitor import Visitor
 from ui.components import booking, codes, owner, report, resume, visitor
@@ -89,7 +92,25 @@ _HINT = re.compile(
     r"\be[\s-]?mail|\bmail\b|\bsend|\bforward\b|\bcopy\b|\btranscript|\bsave\b|\bdownload|\bremember"
     r"|\bmemori[sz]e|\brecogni[sz]e|\bforget|\bdelete|\berase|\w*convers\w*|\bchat\b|\bnext\s+time\b"
     r"|\blast\s+time\b|\bhere\s+before\b", re.IGNORECASE)
+#: Agreeing to be remembered, when no code is left to type.
+AGREE = "Yes, remember me"
+_YES = re.compile(r"^\W*(?:yes|yeah|yep|yup|ya|sure|ok|okay|please|do|go ahead|fine|i agree|remember me|"
+                  r"that['’]?s|it['’]?s|is|all right|alright|\W)+$", re.IGNORECASE)
 _STOP = re.compile(r"^\W*(?:no\s+thanks?|never\s*mind|cancel|stop|forget it)\b", re.IGNORECASE)
+
+
+@dataclass
+class Keeping:
+    """A remembered visitor's spreadsheet, as far as this visit has filled it."""
+    note_id: str
+    rows: int = 0
+    gone: bool = False
+
+
+@st.cache_resource(show_spinner=False)
+def _writer() -> ThreadPoolExecutor:
+    """One thing after another, so that rows stay in order and no visitor waits."""
+    return ThreadPoolExecutor(max_workers=1, thread_name_prefix="keep")
 
 
 @st.cache_resource(show_spinner=False)
@@ -120,11 +141,12 @@ def forget() -> None:
 
 def caption() -> str | None:
     return {"who": "Type your email address",
-            "code": "Type the 6-digit code from the email"}.get(_state().get("stage"))
+            "code": "Type the 6-digit code from the email",
+            "agree": "Say yes, or no thanks"}.get(_state().get("stage"))
 
 
 def options() -> list[str]:
-    return [codes.RESEND] if _state().get("stage") == "code" else []
+    return {"code": [codes.RESEND], "agree": [AGREE, "No thanks"]}.get(_state().get("stage"), [])
 
 
 def _wants(text: str) -> set[str]:
@@ -163,11 +185,15 @@ def _asks(cfg: AppConfig, text: str) -> set[str]:
     return last[1]
 
 
+def _agrees(text: str) -> bool:
+    return _state().get("stage") == "agree" and bool(_YES.search(text))
+
+
 def handles(cfg: AppConfig, text: str) -> bool:
     """Is this message about keeping the chat, rather than a question?"""
     if not cfg.ui.keep_chat:
         return False
-    if in_progress() and ("@" in text or _STOP.search(text) or _state()["stage"] == "code"
+    if in_progress() and ("@" in text or _STOP.search(text) or _agrees(text) or _state()["stage"] == "code"
                           and (codes.CODE.search(text) or codes.NEW_CODE.search(text))):
         return True
     return bool(_asks(cfg, text))
@@ -183,6 +209,7 @@ def _begin() -> None:
     picked = [ask for key, ask in (("keep_copy", ASK_COPY), ("keep_save", ASK_SAVE))
               if st.session_state.get(key)]
     if picked:
+        st.session_state.keep_told = bool(st.session_state.get("keep_save"))
         asked = " and ".join(picked)
         st.session_state.pending_question = asked[0].upper() + asked[1:]
 
@@ -231,7 +258,7 @@ def reply(cfg: AppConfig, text: str) -> None:
 
 def _answer(cfg: AppConfig, text: str) -> str:
     step = in_progress() and ("@" in text or _STOP.search(text) or codes.NEW_CODE.search(text))
-    wants = _wants(text) if step else _asks(cfg, text)
+    wants = set() if _agrees(text) else _wants(text) if step else _asks(cfg, text)
     if not wants and _STOP.search(text):
         forget()
         return "No problem. Ask me anything else."
@@ -244,7 +271,7 @@ def _answer(cfg: AppConfig, text: str) -> str:
                         "reached" if owner.script() else "BOOKING_SCRIPT_URL or BOOKING_SCRIPT_KEY is missing")
             if COPY not in wants:
                 forget()
-                return ("I can't keep notes about visitors right now. I can email you a copy of this "
+                return ("I can't remember visitors right now. I can email you a copy of this "
                         "chat instead: just say \"email me this chat\".")
             wants = {COPY}
         if COPY in wants and not chat_copy.turns(st.session_state.transcript):
@@ -270,15 +297,20 @@ def _step(cfg: AppConfig, text: str) -> str:
     address = resume_mail.find_address(text)
     if "@" in text and not address:
         return "I need one complete email address, like name@company.com. Could you type it again?"
-    if state["wants"] == {FORGET} and not address and st.session_state.get("note_id"):
+    if state["wants"] == {FORGET} and not address and st.session_state.get("keeping"):
         return _finish(cfg, "")   # proven earlier in this visit
     if not address and not state["email"]:
         address = next(iter(st.session_state.get("proven", ())), None)
     if address:
         state = st.session_state.keep = {**state, "email": address}
     if not state["email"]:
-        return _ask_address(state["wants"])
+        return " ".join(filter(None, (_ask_address(state["wants"]), _told(cfg))))
     if codes.proven(state["email"]):
+        # Nothing is kept before they have read what.
+        told = not _agrees(text) and _told(cfg)
+        if told:
+            st.session_state.keep = {**state, "stage": "agree"}
+            return f"Happy to. {told} Is that all right?"
         return _finish(cfg, state["email"])
 
     typed = None if address else codes.CODE.search(text)
@@ -288,23 +320,29 @@ def _step(cfg: AppConfig, text: str) -> str:
         codes.send(cfg, state["email"], _purpose(state["wants"]))
     st.session_state.keep = {**state, "stage": "code"}
     return (f"I emailed a 6-digit code to {state['email']}, to check that it's yours. Type it here. "
-            "If you don't see it, please check spam.")
+            "If you don't see it, please check spam." + (f"\n\n{told}" if (told := _told(cfg)) else ""))
+
+
+def _told(cfg: AppConfig) -> str:
+    """What remembering keeps, for somebody who asks for it and hasn't read it yet."""
+    if SAVE not in _state()["wants"] or st.session_state.get("keep_told"):
+        return ""
+    st.session_state.keep_told = True
+    return cfg.ui.keep_chat.remember_note
 
 
 def _ask_address(wants: set[str]) -> str:
     if OPEN in wants:
         return "Good to have you back. Which email address did you use last time?"
     if FORGET in wants:
-        return "Sure. Which email address did you use? I'll send it a code, then delete the note."
+        return "Sure. Which email address did you use? I'll send it a code, then delete everything I kept."
     if SAVE not in wants:
         return "Happy to. What email address should I send it to?"
-    use = "to send the copy and to know you again" if COPY in wants else "to know you again"
-    return (f"Happy to. What's your email address? I only use it {use}: "
-            "the note is filed under a scrambled form of it, not the address itself.")
+    return "Happy to. What's your email address?"
 
 
 def _purpose(wants: set[str]) -> str:
-    return ("find your last chat" if OPEN in wants else "delete your note" if FORGET in wants
+    return ("find your last chat" if OPEN in wants else "delete your data" if FORGET in wants
             else "keep your chat")
 
 
@@ -354,17 +392,35 @@ def _send_copy(cfg: AppConfig, email: str) -> str:
 
 def _remember(email: str) -> str:
     script, note = owner.script(), visitor.note()
+    keeping = st.session_state.get("keeping")
     note_id = script.note_id(email)
+    if not keeping or keeping.gone or keeping.note_id != note_id:
+        keeping = Keeping(note_id)
     try:
-        script.remember(note_id, note.saved())
+        _writer().submit(_write, script, keeping, note.saved(), _rows(), email).result()
     except Exception as exc:
-        log.error("Note not saved: %s", type(exc).__name__)
-        return "Sorry, I couldn't save a note just now. Please ask again in a few minutes."
-    st.session_state.note_id, st.session_state.note_saved = note_id, note.saved()
+        log.error("Visitor not saved: %s", type(exc).__name__)
+        return "Sorry, I couldn't save that just now. Please ask again in a few minutes."
+    st.session_state.keeping = keeping
     what = note.in_words()
     return ((f"I'll remember that {what}." if what else "I'll remember you.")
-            + " I'll keep that note up to date while we talk. Next time, say \"I've been here before\"."
-              " To have it deleted, say \"forget me\".")
+            + " Our chat is saved, and I'll keep adding to it while we talk. Next time, say \"I've been "
+              "here before\". To have all of it deleted, say \"forget me\".")
+
+
+def _rows() -> list[tuple[str, str, float]]:
+    return chat_copy.rows(st.session_state.transcript)
+
+
+def _write(script: OwnerScript, keeping: Keeping, note: dict, rows: list[tuple[str, str, float]],
+           email: str = "") -> None:
+    """What isn't in their spreadsheet yet, also when the last try failed."""
+    if keeping.gone:
+        return
+    if script.remember(keeping.note_id, note, rows[keeping.rows:], email):
+        keeping.rows = len(rows)
+    else:   # deleted from another window, or by the owner
+        keeping.gone = True
 
 
 def _recall(email: str) -> str:
@@ -372,7 +428,7 @@ def _recall(email: str) -> str:
     note_id = script.note_id(email)
     found = script.recall(note_id)
     if not found:
-        return ("I don't have a note for that address. It may have expired, or it was another one. "
+        return ("I don't have anything for that address. It may have expired, or it was another one. "
                 "We can simply start fresh: what would you like to know?")
     kept, saved = found
     day = datetime.fromtimestamp(saved, _zone())
@@ -383,19 +439,20 @@ def _recall(email: str) -> str:
         now.role or before.role, now.company or before.company, now.needs or before.needs,
         list(dict.fromkeys([*before.topics, *now.topics])),
         list(dict.fromkeys([*before.subjects, *now.subjects])), last_visit=last)
-    st.session_state.note_id, st.session_state.note_saved = note_id, kept
+    st.session_state.keeping = Keeping(note_id)
     st.session_state.keep_offered = True
     what = before.in_words()
     return (f"Welcome back. When we spoke on {last}, " + (f"{what}." if what else "we had just started.")
-            + " Where would you like to pick up?")
+            + " I'll add today's chat to the one I kept; say \"forget me\" to delete it all."
+              " Where would you like to pick up?")
 
 
 def _unremember(email: str) -> str:
-    script = owner.script()
-    script.unremember(script.note_id(email) if email else st.session_state.note_id)
-    st.session_state.note_id = None
+    script, keeping = owner.script(), st.session_state.get("keeping")
+    script.unremember(script.note_id(email) if email else keeping.note_id)
+    st.session_state.keeping = None
     visitor.note().last_visit = ""
-    return "Done. If I had a note about you, it is deleted."
+    return "Done. If I had kept anything under your address, all of it is deleted."
 
 
 def _zone() -> ZoneInfo:
@@ -406,20 +463,14 @@ def _zone() -> ZoneInfo:
 
 
 def update() -> None:
-    """After an answer: bring the note of somebody who asked for one up to date."""
-    note_id, script = st.session_state.get("note_id"), owner.script()
-    now = visitor.note().saved()
-    if not note_id or not script or now == st.session_state.get("note_saved"):
+    """After an answer: add it to the spreadsheet of somebody who asked for one."""
+    keeping = st.session_state.get("keeping")
+    script = owner.script()
+    if not keeping or keeping.gone or not script:
         return
-    st.session_state.note_saved = now
-
-    def save() -> None:
-        try:
-            script.remember(note_id, now)
-        except Exception as exc:
-            log.error("Note not updated: %s", type(exc).__name__)
-
-    threading.Thread(target=save, daemon=True).start()
+    job = _writer().submit(_write, script, keeping, visitor.note().saved(), _rows())
+    job.add_done_callback(lambda done: done.exception() and log.error(
+        "Chat not saved: %s", type(done.exception()).__name__))
 
 
 __all__ = ["KIND", "caption", "can_copy", "can_remember", "forget", "handles", "in_progress", "offer",

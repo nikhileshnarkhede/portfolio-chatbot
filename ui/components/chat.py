@@ -50,7 +50,7 @@ def reset(thread_id: str) -> None:
     st.session_state.resume_awaiting = False
     st.session_state.booking = None
     st.session_state.job_stage = None
-    for key in ("keep", "keep_offered", "visitor", "job_named", "note_id", "note_saved"):
+    for key in ("keep", "keep_offered", "visitor", "job_named", "keeping", "keep_told"):
         st.session_state.pop(key, None)
     st.session_state.thread_id = thread_id
 
@@ -222,7 +222,7 @@ def answer(cfg: AppConfig, question: str, thread_id: str, job: str | None = None
     With `job`, the turn compares that job with the resume. The page shows what
     the visitor typed; the history and the report get the job's short label.
     """
-    shown = {"role": "user", "content": _excerpt(question) if job else question}
+    shown = {"role": "user", "content": _excerpt(question) if job else question, "at": time.time()}
     if job:
         question = shown["label"] = job_posting.label(job)
     st.session_state.transcript.append(shown)

@@ -65,7 +65,7 @@ Blocks: `paths`, `ingestion`, `embedding`, `vectorstore`, `retrieval`, `llm`,
 | `visitor.py` | A short note about the visitor: role, company, must-haves, what was discussed. Plain rules, no model. |
 | `chat_copy.py` | The conversation as an email to the visitor. |
 | `learning_log.py` | Questions, answers and votes for the owner's Google Sheet, and the weekly email about them. |
-| `owner_script.py` | Talks to the same Google script about visitor notes and the learning log. |
+| `owner_script.py` | Talks to the same Google script about remembered visitors, one spreadsheet each, and the learning log. |
 | `question_store.py` | Saves each question in the owner's Google account until it is emailed, so a restart loses none. |
 | `llm/provider.py` | Groq client factory, cached. Key resolved at runtime from four sources — env, secrets.toml, `GROQ_API_KEY_FILE`, `/run/secrets/groq_api_key` — never from config. |
 | `llm/fallback.py` | The rate-limit chain, as a pure function over a callable. Harvests TTFT and token usage off the raw chunks. |

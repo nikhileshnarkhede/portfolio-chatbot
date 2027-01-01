@@ -3,9 +3,9 @@
  *
  * Runs in your own Google account, for free. The chatbot can ask which times are
  * free and book one of them. It also keeps visitors' questions here until they
- * are emailed to you, so a restart doesn't lose them, a short note about each
- * visitor who asked to be remembered, and a log of questions and answers in a
- * Google Sheet that it made itself. It can't open any other file of yours.
+ * are emailed to you, so a restart doesn't lose them, and a log of questions and
+ * answers in a Google Sheet. Each visitor who asked to be remembered gets a
+ * spreadsheet of their own. It can open only files that it made itself.
  * It never sees what is in your calendar. The rules are enforced here, so they
  * hold whatever the chatbot sends. Setup: docs/MAKE_YOUR_OWN.md.
  *
@@ -19,8 +19,12 @@ const MIN_NOTICE_HOURS = 4;
 const MAX_DAYS_AHEAD = 60;
 const MAX_BOOKINGS_PER_DAY = 5;
 const MAX_QUESTIONS_KEPT = 300; // Google allows a script 500 KB
-const MAX_NOTES = 200;
-const NOTE_DAYS = 180;
+const MAX_PEOPLE = 200;
+const NOTE_DAYS = 180; // after their last visit
+const FOLDER_TITLE = 'Chatbot visitors';
+const PERSON_COLUMNS = ['Question', 'AI reply', 'Time'];
+const MAX_ROWS_ADDED = 200;
+const MAX_CELL = 40000; // Google allows 50,000 characters
 const SHEET_TITLE = 'Chatbot learning log';
 const TAB = 'Questions';
 const COLUMNS = ['Time', 'Visit', 'Question', 'Answer', 'Topic', 'Outcome', 'Helpful', 'Id'];
@@ -213,40 +217,147 @@ function isQuestion_(name) {
 /** What this version can do, so the chatbot offers nothing that would fail. */
 function about_() {
   const store = PropertiesService.getScriptProperties();
-  return { can: ['remember'].concat(store.getProperty('SHEET') ? ['log'] : []) };
+  // The chatbot asks this again and again, so nobody stays longer than promised.
+  forgetOld_(store, MAX_PEOPLE);
+  return { can: ['people'].concat(store.getProperty('SHEET') ? ['log'] : []) };
 }
 
-/** Notes are kept as properties named V and a scrambled address, never the address. */
+/**
+ * Each visitor who asked to be remembered has a spreadsheet of their own, named
+ * after their address: one row for each question and its reply. What the chatbot
+ * knows about them is a property named V and a scrambled address.
+ *
+ * With `email`, they just asked for it. Without, this adds to what is there, and
+ * never brings back somebody who was deleted, here or in Drive.
+ */
 function remember_(request) {
   const name = 'V' + String(request.id || '');
   const note = request.note;
-  if (!isNote_(name) || !note || JSON.stringify(note).length > 3000) return { error: 'request' };
-  const store = PropertiesService.getScriptProperties();
-  const all = store.getProperties();
-  const now = Date.now() / 1000;
-  const others = Object.keys(all).filter((k) => isNote_(k) && k !== name)
-    .map((k) => ({ name: k, saved: JSON.parse(all[k]).saved }))
-    .sort((a, b) => b.saved - a.saved);
-  // Old ones go, and the oldest make room for a new one.
-  others.filter((n, i) => i >= MAX_NOTES - 1 || n.saved < now - NOTE_DAYS * 86400)
-    .forEach((n) => store.deleteProperty(n.name));
-  store.setProperty(name, JSON.stringify({ saved: now, note: note }));
-  return { remembered: true };
+  const email = String(request.email || '').trim().toLowerCase();
+  const rows = Array.isArray(request.rows) ? request.rows.slice(0, MAX_ROWS_ADDED) : [];
+  if (!isNote_(name) || !note || JSON.stringify(note).length > 3000
+      || (email && (email.length > 254 || !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email)))) {
+    return { error: 'request' };
+  }
+  return alone_(() => {
+    const store = PropertiesService.getScriptProperties();
+    const kept = JSON.parse(store.getProperty(name) || '{}');
+    let file = isThere_(kept.file) ? kept.file : '';
+    if (!file && !email) {
+      store.deleteProperty(name);
+      return { remembered: false };
+    }
+    const person = { saved: Date.now() / 1000, note: note, file: file };
+    if (!file) {
+      forgetOld_(store, MAX_PEOPLE - 1);
+      file = person.file = Drive.Files.create({
+        name: email, mimeType: 'application/vnd.google-apps.spreadsheet', parents: [folder_(store)],
+      }).id;
+      // Before anything else can fail, so that "forget me" always finds it.
+      store.setProperty(name, JSON.stringify(person));
+      addRows_(file, [PERSON_COLUMNS]);
+    }
+    if (rows.length) {
+      addRows_(file, rows.map((r) => [String(r[0] || '').slice(0, MAX_CELL),
+        String(r[1] || '').slice(0, MAX_CELL), when_(Number(r[2]) || Date.now() / 1000)]));
+    }
+    store.setProperty(name, JSON.stringify(person));
+    return { remembered: true };
+  });
 }
 
 function recall_(request) {
   const name = 'V' + String(request.id || '');
-  const kept = isNote_(name) && PropertiesService.getScriptProperties().getProperty(name);
+  const store = PropertiesService.getScriptProperties();
+  const kept = isNote_(name) && store.getProperty(name);
   const found = kept ? JSON.parse(kept) : null;
-  if (!found || found.saved < Date.now() / 1000 - NOTE_DAYS * 86400) return { note: null };
-  return found;
+  if (!found || found.saved < Date.now() / 1000 - NOTE_DAYS * 86400 || !isThere_(found.file)) {
+    return { note: null };
+  }
+  return { saved: found.saved, note: found.note };
 }
 
 function unremember_(request) {
   const name = 'V' + String(request.id || '');
   if (!isNote_(name)) return { error: 'request' };
-  PropertiesService.getScriptProperties().deleteProperty(name);
-  return { forgotten: true };
+  return alone_(() => {
+    forgetPerson_(PropertiesService.getScriptProperties(), name);
+    return { forgotten: true };
+  });
+}
+
+/** The spreadsheet first: if that fails, it can still be found and deleted later. */
+function forgetPerson_(store, name) {
+  const file = JSON.parse(store.getProperty(name) || '{}').file;
+  if (file) {
+    try {
+      Drive.Files.remove(file);   // for good, not to the trash
+    } catch (problem) {
+      if (!isMissing_(problem)) throw problem;
+    }
+  }
+  store.deleteProperty(name);
+}
+
+/** Those not seen for too long go, and the oldest make room for new ones. */
+function forgetOld_(store, most) {
+  const all = store.getProperties();
+  const oldest = Date.now() / 1000 - NOTE_DAYS * 86400;
+  Object.keys(all).filter(isNote_)
+    .map((name) => ({ name: name, saved: JSON.parse(all[name]).saved }))
+    .sort((a, b) => b.saved - a.saved)
+    .filter((person, i) => i >= most || person.saved < oldest)
+    .forEach((person) => {
+      try {
+        forgetPerson_(store, person.name);
+      } catch (problem) {
+        console.error(problem);   // tried again next time
+      }
+    });
+}
+
+function addRows_(file, rows) {
+  // RAW: a question that starts with "=" stays text and never runs as a formula.
+  Sheets.Spreadsheets.Values.append({ values: rows }, file, 'A1',
+    { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' });
+}
+
+/** The folder with everybody's spreadsheets. A new one if you deleted it. */
+function folder_(store) {
+  let folder = store.getProperty('FOLDER');
+  if (!isThere_(folder)) {
+    folder = Drive.Files.create({
+      name: FOLDER_TITLE, mimeType: 'application/vnd.google-apps.folder',
+    }).id;
+    store.setProperty('FOLDER', folder);
+  }
+  return folder;
+}
+
+/** False for a file that you deleted in Drive, or put in the trash. */
+function isThere_(file) {
+  if (!file) return false;
+  try {
+    return !Drive.Files.get(file, { fields: 'trashed' }).trashed;
+  } catch (problem) {
+    if (isMissing_(problem)) return false;
+    throw problem;
+  }
+}
+
+function isMissing_(problem) {
+  return /not found/i.test(String(problem));
+}
+
+/** One at a time, so that one person never gets two spreadsheets. */
+function alone_(work) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return { error: 'failed' };
+  try {
+    return work();
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function isNote_(name) {

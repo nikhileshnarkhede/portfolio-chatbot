@@ -499,13 +499,13 @@
       "notice": "Questions asked here are saved and sent to me, so I can improve the answers."
     },
 
-    "_keep_chat_note": "After a few questions the clone offers to email the visitor a copy of the chat and to remember them. Each address is checked with a code. The copy needs SMTP_USER and SMTP_PASSWORD in secrets. Remembering also needs the Google script (integrations/google-calendar) and is not offered without it. null turns both off.",
+    "_keep_chat_note": "After a few questions the clone offers to email the visitor a copy of the chat and to remember them. Each address is checked with a code. The copy needs SMTP_USER and SMTP_PASSWORD in secrets. Remembering also needs the Google script (integrations/google-calendar) and is not offered without it: each person gets a spreadsheet there with their whole chat, named after their address, and remember_note must say so. null turns both off.",
     "keep_chat": {
       "after_questions": 3,
       "offer": "Want to keep this conversation?",
       "copy_label": "Email me a copy",
       "remember_label": "Remember me for next time",
-      "remember_note": "I'd save a short note, such as the role and what we discussed. Not the chat and not your address.",
+      "remember_note": "I'd save your email address and our whole chat, now and on later visits, in a private spreadsheet in my Google Drive. Say \"forget me\" to delete it all. Otherwise it goes 180 days after your last visit.",
       "returning": "I've been here before",
       "subject": "Your conversation with Nikhilesh Narkhede's AI clone",
       "intro": [
@@ -526,7 +526,7 @@
     "learning_log": {
       "weekly_on": "sunday",
       "ask": "Was this helpful?",
-      "notice": "Questions and answers here are saved and sent to me, so I can improve them. Please leave out personal details."
+      "notice": "Questions and answers here are saved and sent to me, so I can improve them. Please leave out personal details. If you ask me to remember you, your email address is saved too."
     },
 
     "_voice_note": "Ask by microphone, hear the answer. Listening needs an Intel or AMD computer with Linux or Windows; speaking needs HF_TOKEN in secrets, from an account that accepted the terms of huggingface.co/neuphonic/neutts-mini-1. Whatever is missing is not shown. speaker: arthur or nora, unless VOICE_REPO in secrets names a private Hugging Face repository with your own voice (scripts/make_voice.py). pause_seconds of silence sends a recording. live names the switch for talking without clicks, where live_pause_seconds of silence is enough; null leaves it out. voice: null turns everything off.",
