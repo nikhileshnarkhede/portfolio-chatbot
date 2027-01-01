@@ -26,6 +26,9 @@
     let armed = false;
     let listening = false;
 
+    // ui/live.js marks the page while it hears somebody.
+    const spokenOver = () => listening || document.documentElement.dataset.live === "hearing";
+
     const button = (label) =>
         document.querySelector(`[data-testid="stChatInput"] button[aria-label="${label}"]`);
     const hush = () => document.querySelectorAll("audio").forEach((a) => a.pause());
@@ -38,13 +41,13 @@
 
     // An answer that becomes ready while somebody is speaking stays silent.
     document.addEventListener("play", (event) => {
-        if (listening) event.target.pause();
+        if (spokenOver()) event.target.pause();
     }, true);
 
     const player = () => document.querySelector(".st-key-voice_player audio");
     function goOn() {
         const now = player();
-        if (!now?.ended || listening) return;
+        if (!now?.ended || spokenOver()) return;
         const longest = [...document.querySelectorAll(".st-key-voice_player audio")].at(-1);
         if (longest === now || longest.src === now.src) return;
         const at = now.duration;
@@ -52,7 +55,7 @@
         // Streamlit rewinds its player once the new clip's length is known, so wait for that.
         now.addEventListener("canplay", () => {
             now.currentTime = at;
-            if (!listening) now.play().catch(() => {});
+            if (!spokenOver()) now.play().catch(() => {});
         }, { once: true });
     }
     document.addEventListener("ended", goOn, true);

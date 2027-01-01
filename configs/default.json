@@ -495,7 +495,7 @@
       "notice": "Questions asked here are saved and sent to me, so I can improve the answers."
     },
 
-    "_voice_note": "Ask by microphone, hear the answer. Listening needs an Intel or AMD computer with Linux or Windows; speaking needs HF_TOKEN in secrets, from an account that accepted the terms of huggingface.co/neuphonic/neutts-mini-1. Whatever is missing is not shown. speaker: arthur or nora, unless VOICE_REPO in secrets names a private Hugging Face repository with your own voice (scripts/make_voice.py). pause_seconds of silence sends a recording. null turns both off.",
+    "_voice_note": "Ask by microphone, hear the answer. Listening needs an Intel or AMD computer with Linux or Windows; speaking needs HF_TOKEN in secrets, from an account that accepted the terms of huggingface.co/neuphonic/neutts-mini-1. Whatever is missing is not shown. speaker: arthur or nora, unless VOICE_REPO in secrets names a private Hugging Face repository with your own voice (scripts/make_voice.py). pause_seconds of silence sends a recording. live names the switch for talking without clicks, where live_pause_seconds of silence is enough; null leaves it out. voice: null turns everything off.",
     "voice": {
       "speaker": "arthur",
       "own_voice_label": "An AI copy of my voice",
@@ -503,7 +503,9 @@
       "vocabulary": "resume, CV, Nikhilesh Narkhede, Choir Corp, Bajaj, arXiv, PyTorch, LangGraph, RAG, LLM",
       "notice": "If you speak, your recording is turned into text in this app and is not kept.",
       "max_seconds": 60,
-      "pause_seconds": 2.0
+      "pause_seconds": 2.0,
+      "live": "Live interview",
+      "live_pause_seconds": 1.2
     },
 
     "show_proof": true

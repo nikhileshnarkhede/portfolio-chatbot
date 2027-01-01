@@ -222,11 +222,13 @@ def main() -> None:
         # Addresses and codes are typed: one misheard letter sends them elsewhere.
         speak=not resume.awaiting_address() and not booking.in_progress())
 
-    # Three fixed slots. Streamlit leaves the previous run's elements on the
+    # Four fixed slots. Streamlit leaves the previous run's elements on the
     # page until this run ends, so without them the old suggestions would hang
     # under the answer for as long as it takes to write.
     first_screen = st.empty()
     conversation = st.container()
+    # Emptied only for a new question: an emptied player would stop speaking.
+    spoken = st.empty() if question else st.container()
     suggestions = st.empty()
 
     if not question and not st.session_state.transcript:
@@ -290,7 +292,6 @@ def main() -> None:
                 chat.answer(cfg, question, st.session_state.thread_id)
 
     with suggestions.container():
-        spoken = st.container()
         if job.in_progress():
             chat.replies(job.options(cfg))
         elif booking.in_progress():
@@ -299,7 +300,7 @@ def main() -> None:
             chat.next_steps(cfg, resume.offer(cfg))
     booking.start_in_chat(cfg, chat.ask_next)
     # Last, because a long answer takes a while to say and nothing should wait for it.
-    with spoken:
+    with spoken.container() if question else spoken:
         voice.player(cfg)
 
     if st.session_state.get("show_debug", cfg.ui.show_debug):

@@ -188,6 +188,7 @@ def render_history(cfg: AppConfig) -> None:
 
 def take_question(cfg: AppConfig, caption: str | None = None, speak: bool = True) -> str | None:
     """Whatever the user asked this rerun: typed, spoken, or a suggested question."""
+    spoken = voice.converse(cfg, hold=not speak)
     if speak and voice.can_listen(cfg):
         said = st.chat_input(caption or cfg.ui.caption, accept_audio=True, max_upload_size=10)
         # A plain string is what Streamlit's test harness sends.
@@ -196,11 +197,12 @@ def take_question(cfg: AppConfig, caption: str | None = None, speak: bool = True
             typed = voice.hear(cfg, said.audio)
     else:
         typed = st.chat_input(caption or cfg.ui.caption)
-    if typed:
-        return typed
-    pending = st.session_state.pending_question
-    st.session_state.pending_question = None
-    return pending
+    asked = typed or spoken
+    if not asked:
+        asked, st.session_state.pending_question = st.session_state.pending_question, None
+    if asked and st.session_state.get("live"):
+        st.session_state.voice_reply = True
+    return asked
 
 
 def _excerpt(text: str, limit: int = 400) -> str:

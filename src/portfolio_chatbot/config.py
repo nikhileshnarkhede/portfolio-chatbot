@@ -493,6 +493,11 @@ class VoiceConfig(_Base):
     #: Silence after speech that sends the recording. Short cuts people off
     #: while they think; long feels like it stopped listening.
     pause_seconds: float = Field(default=2.0, ge=0.5, le=10)
+    #: The switch for a conversation without clicks. null leaves it out.
+    live: str | None = "Live interview"
+    #: The same silence in a live interview. Shorter, because going on talking
+    #: takes the turn back and the two halves become one question.
+    live_pause_seconds: float = Field(default=1.2, ge=0.5, le=10)
 
 
 class QuestionReportConfig(_Base):

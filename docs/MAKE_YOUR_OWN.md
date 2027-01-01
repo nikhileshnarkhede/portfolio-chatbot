@@ -270,6 +270,11 @@ accept the terms of [NeuTTS Mini 1](https://huggingface.co/neuphonic/neutts-mini
 [token](https://huggingface.co/settings/tokens) with read access, and add
 `HF_TOKEN = "hf_..."` to your secrets. `"voice": null` turns both off.
 
+With both halves working, a **Live interview** switch sits above the message box. It keeps
+the microphone open: a pause sends the question, and speaking over an answer stops it.
+Headphones work best. `voice.live_pause_seconds` sets the pause, and `"live": null` in
+`voice` removes the switch.
+
 **Can it speak in my voice?**
 Yes, from 5 to 8 seconds of you speaking in a quiet room, saved as WAV:
 

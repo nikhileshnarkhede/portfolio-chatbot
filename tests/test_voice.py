@@ -65,8 +65,8 @@ class FakeSpeaker:
     def __init__(self, name, own_voice=""):
         self.is_own = bool(own_voice)
 
-    def speak(self, text):
-        self.said.append(text)
+    def speak(self, pieces, made, tick):
+        self.said.append(" ".join(pieces))
         yield _wav(0.1, 24_000)
         yield _wav(0.2, 24_000)
 
@@ -103,7 +103,7 @@ def test_a_typed_question_is_read_aloud_only_on_request(app):
     assert not app.exception and FakeSpeaker.said == []
     _listen_buttons(app)[0].click().run()
     assert not app.exception and FakeSpeaker.said == ["I built projects."]
-    assert app.session_state.transcript[-1]["audio"] == _wav(0.2, 24_000) and not _listen_buttons(app)
+    assert app.session_state.transcript[-1]["audio"] == [_wav(0.1, 24_000), _wav(0.2, 24_000)] and not _listen_buttons(app)
 
 
 def test_a_spoken_question_is_answered_aloud(app):
@@ -155,7 +155,7 @@ def test_the_owners_voice_comes_from_the_private_repository(monkeypatch, tmp_pat
     monkeypatch.setattr("neutts.NeuTTSMini", FakeModel)
     monkeypatch.setattr("huggingface_hub.hf_hub_download", lambda repo, name: str(tmp_path / name))
     speaker = voice.Speaker("arthur", "me/my-voice")
-    assert list(speaker.speak("Hello.")) and speaker.is_own and speaker._model.used == "own"
+    assert list(speaker.speak(["Hello."], [])) and speaker.is_own and speaker._model.used == "own"
     assert speaker._model.voices["own"] == (str(tmp_path / "my_voice.mtv"), "What I say.")
 
 
@@ -166,7 +166,87 @@ def test_without_the_owners_voice_the_stock_voice_speaks(monkeypatch):
     monkeypatch.setattr("neutts.NeuTTSMini", FakeModel)
     monkeypatch.setattr("huggingface_hub.hf_hub_download", missing)
     speaker = voice.Speaker("arthur", "me/my-voice")
-    assert list(speaker.speak("Hello.")) and not speaker.is_own and speaker._model.used == "arthur"
+    assert list(speaker.speak(["Hello."], [])) and not speaker.is_own and speaker._model.used == "arthur"
+
+
+def test_an_interruption_stops_the_speech_at_once_and_it_can_go_on_later(monkeypatch):
+    monkeypatch.setattr("neutts.NeuTTSMini", FakeModel)
+    speaker, made = voice.Speaker("arthur"), []
+    clips = speaker.speak(["One.", "Two."], made, lambda: None)
+    next(clips)
+
+    def interrupt():
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        list(speaker.speak(["One.", "Two."], made, interrupt))
+    assert len(made) == 1 and not speaker._turn.locked()
+    assert len(list(speaker.speak(["One.", "Two."], made))) == 2 and len(made) == 2
+
+
+def test_what_a_listener_says_is_told_from_a_question():
+    assert all(map(voice.is_filler, ["Mm-hmm.", "Okay, got it.", "Yeah", "Uh huh."]))
+    assert all(map(voice.is_stop, ["Wait, hold on.", "Stop.", "Okay, thank you."]))
+    for question in ("Why?", "Okay, what about Python?", "Stop, what did you build?", "Right to work?"):
+        assert not voice.is_filler(question) and not voice.is_stop(question)
+    answer = "I built a retrieval chatbot with LangGraph, and it runs on Streamlit."
+    assert voice.is_echo("built a retrieval chatbot with LangGraph", answer)
+    assert voice.is_echo("It runs.", answer) and not voice.is_echo("Why?", answer)
+    assert not voice.is_echo("Why did you build a retrieval chatbot?", answer)
+
+
+@pytest.fixture
+def live(app, monkeypatch):
+    """The app with the switch on. `live(text, over)` is the visitor speaking."""
+    monkeypatch.setattr(voice_ui, "can_listen", lambda _: True)
+    monkeypatch.setattr(voice_ui, "_switch", lambda *_: True)
+    monkeypatch.setattr(voice_ui, "_understand", lambda _, audio: audio)
+    app.run()
+
+    def speak(text, over=False):
+        app.session_state.live_said = {"audio": text, "over": over}
+        app.run()
+        assert not app.exception
+        return [m["content"] for m in app.session_state.transcript if m["role"] == "user"]
+
+    speak.app = app
+    return speak
+
+
+def test_live_speech_is_answered_aloud(live):
+    assert live("What did you build?") == ["What did you build?"]
+    assert FakeSpeaker.said == ["I built projects."]
+
+
+def test_live_noise_and_fillers_do_not_become_questions(live):
+    live("What did you build?")
+    assert live("", over=True) == live("Mm-hmm.", over=True) == ["What did you build?"]
+    assert live.app.session_state.live_ignored == 2 and len(FakeSpeaker.said) == 1
+
+
+def test_a_question_cut_by_a_pause_is_put_together(live):
+    live.app.session_state.transcript = [{"role": "user", "content": "Tell me about"}]
+    assert live("your projects.") == ["Tell me about your projects."]
+
+
+def test_noise_while_the_answer_is_made_does_not_lose_it(live):
+    live.app.session_state.transcript = [{"role": "user", "content": "What did you build?"}]
+    assert live("") == ["What did you build?"]
+    assert live.app.session_state.transcript[-1]["content"] == "I built **projects**."
+
+
+def test_an_answer_goes_on_after_noise_and_ends_after_stop(live):
+    def answer():
+        return [{"role": "user", "content": "Hi there"},
+                {"role": "assistant", "content": "I built it.", "pieces": ["I built it."], "made": []}]
+
+    live.app.session_state.transcript = answer()
+    live("Okay.", over=True)
+    assert FakeSpeaker.said == ["I built it."]
+    live.app.session_state.transcript = answer()
+    live("Wait, stop.", over=True)
+    live("", over=False)
+    assert FakeSpeaker.said == ["I built it."]
 
 
 class FakeListener:
