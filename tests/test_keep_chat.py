@@ -35,7 +35,31 @@ ID = "a" * 32
     ("I've been here before", {keep.OPEN}),
     ("Do you remember me?", {keep.OPEN}),
     ("Forget me", {keep.FORGET}),
+    ("Can you email me this questions conversation we had?", {keep.COPY}),
+    ("can you e mail me the whole conversion please", {keep.COPY}),
+    ("Could I get a transcript of our chat?", {keep.COPY}),
+    ("I'd like to have a copy of this", {keep.COPY}),
+    ("Send me these questions and answers", {keep.COPY}),
+    ("send all of this to my email", {keep.COPY}),
+    ("Email me everything we talked about", {keep.COPY}),
+    ("Save this chat", {keep.COPY}),
+    ("I want you to remember me", {keep.SAVE}),
+    ("Will you remember me next time?", {keep.SAVE}),
+    ("Can you save this for next time?", {keep.SAVE}),
+    ("We talked last week", {keep.OPEN}),
+    ("I was here yesterday", {keep.OPEN}),
+    ("Do you know who I am?", {keep.OPEN}),
+    ("Can you please forget everything about me", {keep.FORGET}),
+    ("Delete my data", {keep.FORGET}),
     ("Email me your resume", set()),
+    ("Send me the link to your chat project", set()),
+    ("Send me details about your chatbot", set()),
+    ("Can you share the interview questions you were asked?", set()),
+    ("Can we have a conversation about your projects?", set()),
+    ("I want to have a chat", set()),
+    ("Have you built the full chat app?", set()),
+    ("Can you get an interview this week?", set()),
+    ("What data did you remove?", set()),
     ("What is your email?", set()),
     ("Do you remember your first project?", set()),
     ("How does your chatbot remember the conversation?", set()),
@@ -353,6 +377,16 @@ def test_an_ordinary_question_leaves_the_exchange(page):
     _say(app, "I've been here before")
     assert _say(app, "Tell me about your projects") == "I built TrustGate." or "TrustGate" in _last(app)
     assert not mails and len(turns) == 1
+
+
+@pytest.mark.ui
+def test_asking_in_words_starts_the_copy_and_not_the_model(page):
+    visit, _, mails, turns = page
+    app = visit()
+    _say(app, "Your skills?")
+    assert "email address" in _say(app, "Can you email me this questions conversation we had?")
+    _say(app, "jane@acme.com")
+    assert "copy of this chat" in _say(app, _code(mails)) and len(turns) == 1
 
 
 @pytest.mark.ui

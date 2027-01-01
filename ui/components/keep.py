@@ -39,22 +39,45 @@ ASK_SAVE = "remember me for next time"
 
 log = logging.getLogger(__name__)
 
-_CHAT = r"(?:chat|conversation|transcript|discussion|interview)"
+#: Also "conversion" and "conservation", as the microphone writes it. Not "chat app".
+_CHAT = (r"(?:(?:chats?|conversations?|conversions?|conservations?|transcripts?|discussions?|interview)"
+         r"(?!\s+(?:app|apps|bot|bots|system|tool|project|assistant|agent|answers?|questions?|invite|model)\b))")
+_SEND = (r"(?:e[\s-]?mail|send|mail|forward|share|give|get|have|save|download|export|want|need|like)")
+#: What may stand between "send" and "conversation". A closed list, so that "send
+#: me details about your chat project" stays a question.
+_FILLER = (r"(?:(?:me|us|over|a|an|the|this|that|these|those|our|my|all|whole|full|entire|complete|copy|"
+           r"copies|transcript|summary|record|history|text|pdf|of|from|with|and|to|email|inbox|"
+           r"questions?|answers?|q\s?&\s?a|last|recent|current|please)\s+)")
+_THIS = r"(?:this|that|these|those|the|our|my|whole|full|entire|copy|transcript|all)"
+_BACK = r"(?:yesterday|before|earlier|last\s+(?:time|week|month|night)|the\s+other\s+day)"
+_ASK = r"(?:(?:hey|hi|ok|okay|and|please|can|could|will|would|you|i|want|need|like|i['’]?d|to)[\s,]+)*"
 _WANTS = {
     COPY: re.compile(
-        rf"\b(?:e-?mail|send|mail|forward)\s+(?:me\s+)?(?:(?:a|the)\s+(?:copy|transcript)\s+of\s+)?"
-        rf"(?:this|the|our|my)\s+(?:(?:whole|full|entire)\s+)?{_CHAT}\b"
-        rf"|\bcopy\s+of\s+(?:this|the|our|my)\s+{_CHAT}\b", re.IGNORECASE),
+        rf"\b{_SEND}\s+{_FILLER}*{_THIS}\s+{_FILLER}*{_CHAT}\b"
+        rf"|\b(?:copy|transcript)\s+of\s+{_FILLER}*{_CHAT}\b"
+        r"|\bcopy\s+of\s+(?:all\s+(?:of\s+)?)?(?:this|everything)\W*$"
+        r"|\b(?:e[\s-]?mail|send|mail|forward)\s+(?:me\s+)?(?:all\s+)?(?:of\s+)?(?:these|those|this|the|our|my)\s+"
+        r"(?:questions?|answers?|messages?|q\s?&\s?a)\b"
+        r"|\b(?:e[\s-]?mail|send|mail|forward)\s+(?:all\s+(?:of\s+)?)?(?:this|everything)\s+to\s+"
+        r"(?:me|my\s+(?:e-?mail|inbox))\b"
+        r"|\b(?:e[\s-]?mail|send)\s+me\s+(?:all\s+of\s+)?(?:this|everything(?:\s+we\s+\w+.*)?)\W*$",
+        re.IGNORECASE),
     OPEN: re.compile(
-        r"\bi(?:['’]?ve|\s+have)\s+been\s+here\s+before\b|\bdo\s+you\s+remember\s+(?:me|our|us)\b"
-        rf"|\bwhere\s+we\s+left\s+off\b|\bcontinue\s+(?:our|my)\s+(?:last|previous|earlier)\s+{_CHAT}\b",
+        r"\bi(?:['’]?ve|\s+have)?\s+(?:been|was)\s+here\s+(?:already|" + _BACK + r")\b"
+        r"|\b(?:we|i)(?:['’]?ve|\s+have)?\s+(?:already\s+)?(?:talked|spoke|spoken|chatted|met)"
+        r"(?:\s+(?:to|with)\s+you)?\s+" + _BACK + r"\b"
+        r"|\bdo\s+you\s+(?:still\s+)?(?:remember|recogni[sz]e|know)\s+(?:me|who\s+i\s+am|our\s+\w+)\b"
+        rf"|\bwhere\s+we\s+left\s+off\b|\bcontinue\s+(?:our|my)\s+(?:last|previous|earlier)\s+{_CHAT}",
         re.IGNORECASE),
     SAVE: re.compile(
-        rf"^\W*(?:(?:please|can\s+you|could\s+you|will\s+you)\s+)*remember\s+(?:me|(?:this|our)\s+{_CHAT})\b"
-        rf"|\band\s+{ASK_SAVE}\b", re.IGNORECASE),
+        rf"^\W*{_ASK}(?:remember|memori[sz]e)\s+(?:me|who\s+i\s+am|(?:this|our)\s+{_CHAT}"
+        r"|(?:this|it|that|everything|my\s+\w+)\s+for\s+(?:the\s+)?next\s+time)\b"
+        r"|\b(?:save|keep)\s+(?:this|it|that|everything|my\s+\w+|our\s+\w+)\s+for\s+(?:the\s+)?next\s+time\b"
+        rf"|\band\s+remember\s+me\b", re.IGNORECASE),
     FORGET: re.compile(
-        r"^\W*(?:(?:please|can\s+you|could\s+you)\s+)*(?:forget\s+(?:about\s+)?me\b"
-        r"|delete\s+(?:my|the)\s+(?:note|data|info|information)\b)", re.IGNORECASE),
+        rf"^\W*{_ASK}(?:forget\s+(?:about\s+|everything\s+about\s+)?me\b"
+        r"|(?:delete|remove|erase)\s+(?:my|the)\s+(?:note|data|info|information|details)\b)",
+        re.IGNORECASE),
 }
 _STOP = re.compile(r"^\W*(?:no\s+thanks?|never\s*mind|cancel|stop|forget it)\b", re.IGNORECASE)
 
