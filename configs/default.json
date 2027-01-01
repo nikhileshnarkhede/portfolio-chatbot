@@ -488,6 +488,13 @@
       "reply": "I'd love to talk. Pick any time that works for you. The page only shows times when my calendar is free."
     },
 
+    "_limits_note": "Keeps one visitor, or a bot, from running up the bill. answers_per_visit is far more than an interview needs; reply is shown after that, and booking a call, the resume and email still work. claude_usd_per_day is for all visitors together: once it is used up, the Groq models answer until midnight UTC. A restart of the app starts the count again, so also set a monthly limit in the Claude Console. null turns both off.",
+    "limits": {
+      "answers_per_visit": 100,
+      "reply": "You've asked me a lot of great questions, and that's as many as I can answer in one visit. Thank you for your time! Let's carry on in person. Just reach out to me directly.",
+      "claude_usd_per_day": 1.0
+    },
+
     "_question_report_note": "Emails you the questions visitors asked, every day at send_at, also when there were none. Needs SMTP_USER and SMTP_PASSWORD in secrets. The app sleeps after 12 idle hours on Streamlit Cloud, so something has to visit it, such as a scheduled GitHub Action.",
     "question_report": {
       "send_at": "21:00",

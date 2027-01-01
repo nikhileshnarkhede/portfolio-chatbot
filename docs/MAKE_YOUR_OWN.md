@@ -161,6 +161,12 @@ is usually enough for a personal resume bot; check
 limit, the bot automatically tries the next model in its list, and shows a
 "try again later" message if all of them are busy.
 
+**Can a visitor run up my bill?**
+`ui.limits` in `configs/default.json` allows 100 answers per visit, and $1 of
+Claude a day for all visitors together. After that the Groq models answer until
+midnight UTC. A restart of the app starts the count again, so also set a monthly
+spend limit in the [Claude Console](https://platform.claude.com).
+
 **The bot still talks about the original author.**
 Either `data/raw/resume.txt` is still the original file, or `EXPERIMENT =
 "my_profile"` is missing from your secrets. Check both, then restart the app.

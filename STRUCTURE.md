@@ -64,6 +64,7 @@ Blocks: `paths`, `ingestion`, `embedding`, `vectorstore`, `retrieval`, `llm`,
 | `question_store.py` | Saves each question in the owner's Google account until it is emailed, so a restart loses none. |
 | `llm/provider.py` | Groq client factory, cached. Key resolved at runtime from four sources — env, secrets.toml, `GROQ_API_KEY_FILE`, `/run/secrets/groq_api_key` — never from config. |
 | `llm/fallback.py` | The rate-limit chain, as a pure function over a callable. Harvests TTFT and token usage off the raw chunks. |
+| `llm/budget.py` | The daily limit on what Claude may cost (`ui.limits`). Once it is used up, `fallback.py` goes on with Groq. |
 | `prompts/loader.py` | Resolve a prompt id to a validated `PromptTemplate`. |
 | `ingestion/parser.py` | `resume.txt` → structured `ParsedItem`s. Decides *meaning*. |
 | `ingestion/chunker.py` | `ParsedItem`s → `Document`s. Decides *size*. Stable chunk ids. |

@@ -31,7 +31,8 @@ from typing import Any
 
 from ..config import AppConfig
 from ..state import ModelAttempt, TokenUsage
-from .provider import MissingAPIKey, provider_of
+from . import budget
+from .provider import CLAUDE_MAX_TOKENS, MissingAPIKey, provider_of
 
 log = logging.getLogger(__name__)
 
@@ -115,6 +116,24 @@ def harvest_usage(piece: Any) -> tuple[int, int] | None:
         return None
 
 
+def _price(cfg: AppConfig, model: str, tokens_in: int, tokens_out: int) -> float:
+    """What a call costs in USD, from `llm.pricing`."""
+    rate_in, rate_out = cfg.llm.rate_for(model)
+    return (tokens_in * rate_in + tokens_out * rate_out) / 1_000_000
+
+
+#: More than the longest prompt here: a job match, with the resume lines and the posting.
+MOST_INPUT_TOKENS = 12_000
+
+
+def _set_aside(cfg: AppConfig, model: str) -> budget.Hold | None:
+    """The most this call can cost, taken from the day's budget. Only Claude has one."""
+    if provider_of(model) != "claude":
+        return None
+    return budget.claude.hold(
+        _price(cfg, model, MOST_INPUT_TOKENS, cfg.llm.max_tokens or CLAUDE_MAX_TOKENS))
+
+
 @dataclass
 class FallbackResult:
     text: str
@@ -132,9 +151,7 @@ class FallbackResult:
 
     def usage(self, cfg: AppConfig) -> TokenUsage:
         """Token counts plus cost, priced from `llm.pricing`."""
-        rate = cfg.llm.rate_for(self.model_used)
-        cost = (self.input_tokens / 1_000_000) * rate[0] + \
-               (self.output_tokens / 1_000_000) * rate[1]
+        cost = _price(cfg, self.model_used, self.input_tokens, self.output_tokens)
         return TokenUsage(
             input_tokens=self.input_tokens,
             output_tokens=self.output_tokens,
@@ -169,11 +186,13 @@ def run_with_fallback(
     Any other error gives up on that provider - retrying a bad API key on three
     more of its models just burns quota. Another provider still gets its turn, so
     a Claude account that is out of credit, or down, falls back to Groq.
-    A provider with no key is passed over and is not recorded as an attempt.
+    A provider with no key, or with no money left for today, is passed over and is
+    not recorded as an attempt.
     """
     attempts: list[ModelAttempt] = []
     last_error: BaseException | None = None
     no_key: MissingAPIKey | None = None
+    spent: budget.BudgetSpent | None = None
     given_up: set[str] = set()
 
     for index in _attempt_order(cfg, start_index, first):
@@ -186,8 +205,10 @@ def run_with_fallback(
         tokens_in = tokens_out = 0
         saw_usage = refused = False
         first_content_at: float | None = None
+        held: budget.Hold | None = None
 
         try:
+            held = _set_aside(cfg, model)
             produced = fn(model)
             if _is_single(produced):
                 # Non-streaming: nothing is visible until the whole answer
@@ -225,6 +246,8 @@ def run_with_fallback(
                     if on_chunk:
                         on_chunk(text)
 
+            if held and saw_usage:
+                held.settle(_price(cfg, model, tokens_in, tokens_out))
             if refused or not usable("".join(buffer)):
                 raise UnusableReply(f"{model} sent no usable reply after {tokens_out} output tokens")
 
@@ -244,9 +267,18 @@ def run_with_fallback(
         except MissingAPIKey as exc:
             no_key = exc
             given_up.add(provider_of(model))
+            if held:
+                held.settle(0)
+
+        except budget.BudgetSpent as exc:
+            spent = exc
+            given_up.add(provider_of(model))
 
         except Exception as exc:  # noqa: BLE001 - deliberately broad; recorded below
             last_error = exc
+            # Turned away with an error status: not billed. After a timeout it may be.
+            if held and not buffer and getattr(exc, "status_code", None):
+                held.settle(0)
             limited = is_rate_limited(exc)
             attempts.append(ModelAttempt(
                 model=model, ok=False, rate_limited=limited, error=str(exc)[:300],
@@ -259,7 +291,7 @@ def run_with_fallback(
             if not cfg.llm.fallback_on_rate_limit:
                 break
 
-    raise AllModelsFailed(attempts, last_error or no_key)
+    raise AllModelsFailed(attempts, last_error or spent or no_key)
 
 
 __all__ = [

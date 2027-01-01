@@ -33,6 +33,7 @@ for _path in (str(_ROOT), str(_ROOT / "src")):
 
 from portfolio_chatbot.call_booking import SCRIPT_KEY_ENV, SCRIPT_URL_ENV  # noqa: E402
 from portfolio_chatbot.config import load_config  # noqa: E402
+from portfolio_chatbot.llm import budget  # noqa: E402
 from portfolio_chatbot.llm.provider import (  # noqa: E402
     API_KEY_ENV,
     API_KEY_FILE_ENV,
@@ -207,6 +208,7 @@ def main() -> None:
         voice.add_script(cfg)
 
     has_key = _load_secrets()
+    budget.claude.set_daily(cfg.ui.limits.claude_usd_per_day if cfg.ui.limits else None)
     report.start(cfg)
 
     if not cfg.index_path.exists() and not _build_index(cfg.index_fingerprint, cfg):

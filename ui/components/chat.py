@@ -112,6 +112,12 @@ def follow_up_questions(cfg: AppConfig, route: str | None, asked: list[str]) -> 
     return fresh[:FOLLOW_UPS_SHOWN]
 
 
+def out_of_answers(cfg: AppConfig) -> bool:
+    """Has this visitor had as many answers as one visit gets?"""
+    limits = cfg.ui.limits
+    return bool(limits and st.session_state.turn_count >= limits.answers_per_visit)
+
+
 def next_steps(cfg: AppConfig, resume_offer: str | None = None) -> None:
     """Under the latest answer: where to go next, or the real person."""
     transcript = st.session_state.transcript
@@ -125,7 +131,8 @@ def next_steps(cfg: AppConfig, resume_offer: str | None = None) -> None:
     route = ((st.session_state.last_state or {}).get("route") or {}).get("rule_name")
 
     with st.container(key="next_steps"):
-        for i, question in enumerate(follow_up_questions(cfg, route, asked)):
+        for i, question in enumerate([] if out_of_answers(cfg)
+                                     else follow_up_questions(cfg, route, asked)):
             _question_button(question, question, f"next_{len(asked)}_{i}")
         if resume_offer:
             _question_button(resume_offer, resume_offer, f"next_{len(asked)}_resume")
@@ -223,6 +230,13 @@ def answer(cfg: AppConfig, question: str, thread_id: str, job: str | None = None
     st.session_state.transcript.append(shown)
     with st.chat_message("user"):
         st.markdown(shown["content"])
+
+    if out_of_answers(cfg):
+        reply = cfg.ui.limits.reply
+        with st.chat_message("assistant", avatar=cfg.ui.assistant_avatar):
+            st.markdown(reply)
+        st.session_state.transcript.append({"role": "assistant", "content": reply})
+        return
 
     with st.chat_message("assistant", avatar=cfg.ui.assistant_avatar):
         status = st.empty()

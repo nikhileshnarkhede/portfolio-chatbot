@@ -144,3 +144,11 @@ def scripted_llm(monkeypatch):
 @pytest.fixture
 def rate_limit_error():
     return lambda: RuntimeError("Error code: 429 - rate_limit_exceeded")
+
+
+@pytest.fixture(autouse=True)
+def fresh_budget(monkeypatch):
+    """The app's daily budget is one for the whole process. No test inherits it."""
+    from portfolio_chatbot.llm import budget
+
+    monkeypatch.setattr(budget, "claude", budget.Budget())

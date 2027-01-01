@@ -500,6 +500,16 @@ class VoiceConfig(_Base):
     live_pause_seconds: float = Field(default=1.2, ge=0.5, le=10)
 
 
+class LimitsConfig(_Base):
+    """What one visitor, and one day, may use."""
+    #: Answers in one visit. Reloading the page is a new visit.
+    answers_per_visit: int = Field(gt=0)
+    #: Shown, and read aloud, in place of the answer after that.
+    reply: str = Field(min_length=1)
+    #: When a day's Claude answers have cost this much, Groq answers. None is no limit.
+    claude_usd_per_day: float | None = Field(default=None, gt=0)
+
+
 class QuestionReportConfig(_Base):
     """The email that tells the owner what was asked. Uses the SMTP secrets."""
     #: Every day at this time, 24-hour clock. The app has to be awake then.
@@ -539,6 +549,8 @@ class UIConfig(_Base):
     job_match: JobMatchConfig | None = None
     #: None has no microphone and no spoken answers.
     voice: VoiceConfig | None = None
+    #: None lets anybody ask as much as they like.
+    limits: LimitsConfig | None = None
     #: None keeps no record of what visitors ask.
     question_report: QuestionReportConfig | None = None
     #: Links under an answer to the projects, papers and certificates it names.
@@ -600,6 +612,14 @@ class AppConfig(_Base):
     ui: UIConfig
     eval: EvalConfig = Field(default_factory=EvalConfig)
     run: RunConfig
+
+    @model_validator(mode="after")
+    def _a_budget_needs_prices(self) -> "AppConfig":
+        if self.ui.limits and self.ui.limits.claude_usd_per_day:
+            for model in self.llm.model_chain:
+                if model.startswith("claude-") and not all(self.llm.rate_for(model)):
+                    raise ValueError(f"ui.limits.claude_usd_per_day needs {model!r} in llm.pricing")
+        return self
 
     # ---------------- resolved absolute paths ----------------
 
