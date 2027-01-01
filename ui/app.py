@@ -49,6 +49,8 @@ from ui.components import (  # noqa: E402
     debug_panel,
     header,
     job,
+    keep,
+    learning,
     report,
     resume,
     sidebar_controls,
@@ -220,9 +222,9 @@ def main() -> None:
     # the bottom of the page by Streamlit regardless of call order.
     question = chat.take_question(
         cfg, "Type your email address" if resume.awaiting_address()
-        else job.caption() or booking.caption(),
+        else job.caption() or booking.caption() or keep.caption(),
         # Addresses and codes are typed: one misheard letter sends them elsewhere.
-        speak=not resume.awaiting_address() and not booking.in_progress())
+        speak=not (resume.awaiting_address() or booking.in_progress() or keep.in_progress()))
 
     # Four fixed slots. Streamlit leaves the previous run's elements on the
     # page until this run ends, so without them the old suggestions would hang
@@ -235,9 +237,10 @@ def main() -> None:
 
     if not question and not st.session_state.transcript:
         with first_screen.container():
-            asked = cfg.ui.question_report.notice if report.available(cfg) else ""
+            asked = (cfg.ui.learning_log.notice if learning.configured(cfg)
+                     else cfg.ui.question_report.notice if report.available(cfg) else "")
             header.opening(cfg, " ".join(filter(None, (asked, voice.notice(cfg)))))
-            chat.quick_actions(cfg, resume.offer(cfg))
+            chat.quick_actions(cfg, resume.offer(cfg), keep.returning(cfg))
 
     with conversation:
         chat.render_history(cfg)
@@ -246,6 +249,7 @@ def main() -> None:
     if question and job.handles(cfg, question):
         resume.forget_request()
         booking.forget()
+        keep.forget()
         with conversation:
             described = job.reply(cfg, question)
             if described and has_key:
@@ -259,6 +263,20 @@ def main() -> None:
     if question and job.in_progress():
         # They moved on instead.
         job.forget()
+        chat.ask_next(question)
+        st.rerun()
+
+    # Before the resume and a call, which are also asked for with "email me" and
+    # an address.
+    if question and keep.handles(cfg, question):
+        resume.forget_request()
+        booking.forget()
+        with conversation:
+            keep.reply(cfg, question)
+        st.rerun()   # the message box asks for something else now
+
+    if question and keep.in_progress():
+        keep.forget()
         chat.ask_next(question)
         st.rerun()
 
@@ -294,12 +312,16 @@ def main() -> None:
                 chat.answer(cfg, question, st.session_state.thread_id)
 
     with suggestions.container():
+        learning.ask(cfg)
         if job.in_progress():
             chat.replies(job.options(cfg))
         elif booking.in_progress():
             chat.replies(booking.options())
+        elif keep.in_progress():
+            chat.replies(keep.options())
         elif not resume.awaiting_address():
             chat.next_steps(cfg, resume.offer(cfg))
+            keep.offer(cfg)
     booking.start_in_chat(cfg, chat.ask_next)
     # Last, because a long answer takes a while to say and nothing should wait for it.
     with spoken.container() if question else spoken:

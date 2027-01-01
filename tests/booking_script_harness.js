@@ -4,7 +4,9 @@ const fs = require('fs');
 const vm = require('vm');
 
 const input = JSON.parse(fs.readFileSync(0, 'utf8'));
-const store = { KEY: 'k' };
+const store = { KEY: 'k', ...input.store };
+const sheet = [];   // rows of the learning log
+const files = input.files || {};   // in Drive, by id: {name, mimeType, parents, trashed, rows}
 const busy = input.busy || [];
 const inserted = [];
 const live = {};   // what is left in the calendar, by id
@@ -21,6 +23,10 @@ function linked(id) {
 function limited() {
   if (tooFast-- > 0) throw new Error('calendar.events failed with error: Rate Limit Exceeded');
 }
+function file(id) {
+  if (!files[id]) throw new Error(`API call to drive.files failed with error: File not found: ${id}.`);
+  return files[id];
+}
 const context = {
   Date: FakeDate,
   console: { log() {}, error() {} },
@@ -30,8 +36,31 @@ const context = {
     deleteProperty: (k) => { delete store[k]; } }) },
   LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
   Session: { getScriptTimeZone: () => process.env.TZ },
-  Utilities: { sleep() {}, getUuid: () => 'uuid', formatDate: (d) => d.toISOString().slice(0, 10) },
+  Utilities: { sleep() {}, getUuid: () => 'uuid', formatDate: (d, _zone, as) => d.toISOString().replace('T', ' ').slice(0, as.length) },
   ContentService: { MimeType: {}, createTextOutput: (t) => ({ setMimeType: () => t }) },
+  Sheets: { Spreadsheets: {
+    create: () => ({ spreadsheetId: 's1' }),
+    Values: {
+      append: ({ values }, id, _range, { valueInputOption }) => {
+        if (valueInputOption !== 'RAW') throw new Error('formulas would run');
+        if (id !== 's1') { file(id).rows.push(...values); return; }
+        sheet.push(...values);
+      },
+      // Google leaves out empty cells at the end of a row.
+      get: (_id, range) => ({ values: range.endsWith('H:H') ? sheet.map((r) => [r[7]])
+        : sheet.slice(1).map((r) => r[6] ? r.slice(0, 7) : r.slice(0, 6)) }),
+      update: ({ values }, _id, range) => { sheet[Number(range.match(/G(\d+)$/)[1]) - 1][6] = values[0][0]; },
+    },
+  } },
+  Drive: { Files: {
+    create: (made) => {
+      const id = `f${Object.keys(files).length + 1}`;
+      files[id] = { ...made, rows: [] };
+      return { id };
+    },
+    get: (id) => ({ trashed: !!file(id).trashed }),
+    remove: (id) => { if (input.driveDown) throw new Error('Internal error'); file(id); delete files[id]; },
+  } },
   Calendar: {
     Freebusy: { query: () => ({ calendars: { primary: { busy, errors: input.errors } } }) },
     Events: { insert: (event, _id, options) => {
@@ -48,6 +77,7 @@ const context = {
 };
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), context);
+if (input.setup) context.setup();
 const answers = input.requests.map((r) => JSON.parse(
   context.doPost({ postData: { contents: JSON.stringify({ key: 'k', ...r }) } })));
-process.stdout.write(JSON.stringify({ answers, inserted, live, store }));
+process.stdout.write(JSON.stringify({ answers, inserted, live, store, sheet, files }));

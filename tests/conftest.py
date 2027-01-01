@@ -28,6 +28,18 @@ def cfg():
     return load_config()
 
 
+@pytest.fixture(autouse=True)
+def old_owner_script(monkeypatch):
+    """No test reaches Google. The script answers like a copy from before notes and
+    the log, unless a test says otherwise."""
+    from portfolio_chatbot.owner_script import OwnerScript
+
+    def unknown(self, action, **_fields):
+        raise RuntimeError("booking script: request")
+
+    monkeypatch.setattr(OwnerScript, "ask", unknown)
+
+
 @pytest.fixture
 def runnable_config(cfg):
     """The RunnableConfig shape every node expects."""

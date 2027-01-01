@@ -23,6 +23,8 @@ from ..tools import retriever_tool
 from . import app_config
 
 
+#: How many chunks of any type lead the results for a follow-up.
+NEAREST = 4
 _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 _DATE = re.compile(r"(?:([a-z]{3})[a-z]*\s+)?(\d{4})")
 
@@ -49,6 +51,13 @@ def retrieve(state: GraphState, config: RunnableConfig) -> dict:
         docs, mode = retriever_tool.search_each(cfg, needs, chunk_types)
     else:
         docs, mode = retriever_tool.search(cfg, search_text, chunk_types)
+        careful = route.get("rule_name") in cfg.llm.careful_routes
+        if state.get("resolved_question") and mode == "filtered" and not careful:
+            # "Which tools did you use in X?" goes to skills by its keyword, but it
+            # is about X. Lead with what is closest whatever its type.
+            near, _ = retriever_tool.search(cfg, search_text, None)
+            docs = list({d.page_content: d for d in [*near[:NEAREST], *docs]}.values())
+            docs = docs[:cfg.retrieval.filtered.k]
         if route.get("rule_name") == "current_role":
             # "What came before it?" is about dates, which a search can't rank.
             docs = sorted(sorted(docs, key=lambda d: d.metadata.get("part", 0)), key=_ended, reverse=True)

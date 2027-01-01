@@ -103,7 +103,8 @@ def runnable_config(cfg: AppConfig, thread_id: str = "default",
 
 def run_turn(cfg: AppConfig, question: str, *, thread_id: str = "default",
              app: Any | None = None, on_chunk: Callable[[str], None] | None = None,
-             summary: str | None = None, job: str | None = None) -> GraphState:
+             summary: str | None = None, job: str | None = None,
+             known_job: str | None = None, visitor: str = "") -> GraphState:
     """Run one question end to end and return the final state.
 
     With `job`, the turn compares that job with the resume, and `question` is
@@ -122,6 +123,8 @@ def run_turn(cfg: AppConfig, question: str, *, thread_id: str = "default",
         index_fingerprint=cfg.index_fingerprint,
         summary=summary,
         job=job,
+        known_job=known_job,
+        visitor=visitor,
     )
     state["messages"] = [HumanMessage(content=question)]
     return app.invoke(state, runnable_config(cfg, thread_id, on_chunk))

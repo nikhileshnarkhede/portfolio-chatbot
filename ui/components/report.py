@@ -15,6 +15,7 @@ import streamlit as st
 from portfolio_chatbot import call_booking, question_report, resume_mail
 from portfolio_chatbot.config import AppConfig
 from portfolio_chatbot.question_store import ScriptStore
+from ui.components import learning, owner
 
 
 def can_send(cfg: AppConfig) -> bool:
@@ -29,13 +30,16 @@ def available(cfg: AppConfig) -> bool:
 
 
 @st.cache_resource(show_spinner=False, on_release=lambda log: log.close())
-def _log(recipient: str, at: str, zone: str, host: str, port: int) -> question_report.QuestionLog:
+def _log(recipient: str, at: str, zone: str, host: str, port: int,
+         _cfg: AppConfig) -> question_report.QuestionLog:
     """One log for every visitor, kept until the app restarts."""
     def deliver(batch: question_report.Batch) -> None:
         user = os.environ[resume_mail.SMTP_USER_ENV].strip()
         resume_mail.send(question_report.build_message(batch, user, recipient), host, port,
                          user, os.environ[resume_mail.SMTP_PASSWORD_ENV])
+        learning.send_weekly(_cfg, script)
 
+    script = owner.script()
     url = os.environ.get(call_booking.SCRIPT_URL_ENV, "").strip()
     key = os.environ.get(call_booking.SCRIPT_KEY_ENV, "").strip()
     store = ScriptStore(url, key) if url and key else None
@@ -45,7 +49,7 @@ def _log(recipient: str, at: str, zone: str, host: str, port: int) -> question_r
 def _current(cfg: AppConfig) -> question_report.QuestionLog:
     settings = cfg.ui.question_report
     return _log(cfg.ui.contact.email, settings.send_at, settings.timezone,
-                settings.smtp_host, settings.smtp_port)
+                settings.smtp_host, settings.smtp_port, cfg)
 
 
 def start(cfg: AppConfig) -> None:
@@ -54,16 +58,17 @@ def start(cfg: AppConfig) -> None:
         _current(cfg)
 
 
-def record(cfg: AppConfig, question: str, final) -> None:
-    if not available(cfg):
-        return
+def outcome_of(final) -> str:
     if final.get("error"):
-        outcome = question_report.FAILED
-    elif question_report.is_unanswered(final.get("answer", "")):
-        outcome = question_report.UNANSWERED
-    else:
-        outcome = question_report.ANSWERED
-    _current(cfg).record(st.session_state.thread_id, question, outcome)
+        return question_report.FAILED
+    if question_report.is_unanswered(final.get("answer", "")):
+        return question_report.UNANSWERED
+    return question_report.ANSWERED
 
 
-__all__ = ["available", "can_send", "record", "start"]
+def record(cfg: AppConfig, question: str, final) -> None:
+    if available(cfg):
+        _current(cfg).record(st.session_state.thread_id, question, outcome_of(final))
+
+
+__all__ = ["available", "can_send", "outcome_of", "record", "start"]

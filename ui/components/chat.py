@@ -28,7 +28,7 @@ import streamlit as st
 from portfolio_chatbot import job_posting, proof, question_report
 from portfolio_chatbot.config import AppConfig
 from portfolio_chatbot.graph import run_turn
-from ui.components import booking, report, voice
+from ui.components import booking, keep, learning, report, visitor, voice
 
 CURSOR = "▌"
 FOLLOW_UPS_SHOWN = 3
@@ -50,6 +50,8 @@ def reset(thread_id: str) -> None:
     st.session_state.resume_awaiting = False
     st.session_state.booking = None
     st.session_state.job_stage = None
+    for key in ("keep", "keep_offered", "visitor", "job_named", "keeping", "keep_told"):
+        st.session_state.pop(key, None)
     st.session_state.thread_id = thread_id
 
 
@@ -70,13 +72,16 @@ def _question_button(label: str, question: str, key: str) -> None:
               on_click=ask_next, args=(question,))
 
 
-def quick_actions(cfg: AppConfig, resume_offer: str | None = None) -> None:
+def quick_actions(cfg: AppConfig, resume_offer: str | None = None,
+                  returning: str | None = None) -> None:
     """Starter questions, grouped in the order an interview usually runs."""
     if cfg.ui.job_match:
         with st.container(key="starters_job"):
             st.markdown(f'<h2 class="starter-group">{html.escape(cfg.ui.job_match.group)}</h2>',
                         unsafe_allow_html=True)
             _question_button(cfg.ui.job_match.offer, cfg.ui.job_match.offer, "starter_job_0")
+            if returning:
+                _question_button(returning, returning, "starter_back_0")
 
     groups: dict[str, list] = {}
     for action in cfg.ui.quick_actions:
@@ -224,10 +229,16 @@ def answer(cfg: AppConfig, question: str, thread_id: str, job: str | None = None
     With `job`, the turn compares that job with the resume. The page shows what
     the visitor typed; the history and the report get the job's short label.
     """
-    shown = {"role": "user", "content": _excerpt(question) if job else question}
+    shown = {"role": "user", "content": _excerpt(question) if job else question, "at": time.time()}
     if job:
         question = shown["label"] = job_posting.label(job)
     st.session_state.transcript.append(shown)
+    known = visitor.note()
+    if job:
+        known.hears_job(job, cfg)
+        st.session_state.job_named = True
+    else:
+        known.hears(question)
     with st.chat_message("user"):
         st.markdown(shown["content"])
 
@@ -261,7 +272,8 @@ def answer(cfg: AppConfig, question: str, thread_id: str, job: str | None = None
             if delay:
                 time.sleep(delay)
 
-        final = run_turn(cfg, question, thread_id=thread_id, on_chunk=on_chunk, job=job)
+        final = run_turn(cfg, question, thread_id=thread_id, on_chunk=on_chunk, job=job,
+                         known_job=None if job else visitor.known_job(), visitor=known.for_prompt())
         status.empty()   # non-streaming mode never fires on_chunk
         # For the app's log. The backup steps in without a word, so this is how
         # the owner sees who is answering. Never the question.
@@ -277,9 +289,13 @@ def answer(cfg: AppConfig, question: str, thread_id: str, job: str | None = None
         items = _proof_for(cfg, question, final)
         _show_proof(items)
 
-    st.session_state.transcript.append(
-        {"role": "assistant", "content": final["answer"], "proof": items})
+    message = {"role": "assistant", "content": final["answer"], "proof": items}
+    st.session_state.transcript.append(message)
     report.record(cfg, question, final)
+    message["log_id"] = learning.record(cfg, question, final, report.outcome_of(final))
+    if not final.get("error"):
+        known.hears_answer(final["answer"], (final.get("route") or {}).get("rule_name"), cfg)
+        keep.update()
     st.session_state.last_state = final
     st.session_state.turn_count += 1
 

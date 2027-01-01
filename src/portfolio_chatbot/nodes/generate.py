@@ -49,7 +49,8 @@ def generate(state: GraphState, config: RunnableConfig, *,
         on_chunk = config.get("configurable", {}).get("on_chunk")
 
     matching, note_below = bool(state.get("matching")), ""
-    private = None if matching else private_topics.find(state.get("question", ""), cfg)
+    question = state.get("resolved_question") or state.get("question", "")
+    private = None if matching else private_topics.find(question, cfg)
     named = (state.get("route") or {}).get("answer")
     written = private.reply if private else interview.answer(named, cfg) if named else None
     if written:
@@ -80,9 +81,11 @@ def generate(state: GraphState, config: RunnableConfig, *,
     else:
         rendered = (facts_prompt(cfg) if careful else system_prompt(cfg)).format(
             context=job_match.numbered(lines) if careful else state.get("context", ""),
-            question=state.get("question", ""),
+            question=question,
             chat_history=history.for_prompt(
-                state.get("messages") or [], state.get("summary", ""), cfg, job
+                state.get("messages") or [], state.get("summary", ""), cfg, job,
+                # Lines are picked for the question alone, not for what was told before.
+                visitor="" if careful else state.get("visitor", ""),
             ),
         )
 
