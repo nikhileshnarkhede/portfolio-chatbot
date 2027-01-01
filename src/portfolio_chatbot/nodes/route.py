@@ -14,6 +14,9 @@ say, education match the projects rule instead.
 `retrieval.routing.route_on` exposes the choice so the alternative can be
 measured rather than argued about.
 
+A follow-up that was written out in full is routed by that text: "what did you do
+there?" has to reach the same route as the question it stands for.
+
 Which rule fired is recorded even when nothing matched. The share of questions
 falling through to MMR is a metric in its own right - it is how you notice a
 routing-table edit quietly changing retrieval for questions you never tested.
@@ -53,7 +56,7 @@ def route(state: GraphState, config: RunnableConfig) -> dict:
         return done(_decision(False), "disabled")
 
     source = (state.get("expanded_question") if routing.route_on == "expanded_question"
-              else state.get("question")) or ""
+              else state.get("resolved_question") or state.get("question")) or ""
     text = source.lower()
 
     # Interview answers come first in the table, so check them before the job.

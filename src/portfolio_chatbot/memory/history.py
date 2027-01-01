@@ -40,9 +40,12 @@ def transcript(messages: Sequence[BaseMessage], cfg: AppConfig) -> str:
 
 
 def for_prompt(messages: Sequence[BaseMessage], summary: str, cfg: AppConfig,
-               job: str = "") -> str:
+               job: str = "", visitor: str = "") -> str:
     """History block for the system prompt's `{chat_history}`."""
     parts: list[str] = []
+
+    if visitor:
+        parts.append(f"[What I know about this visitor]\n{visitor}")
 
     if job:
         parts.append(f"[The job this recruiter is hiring for]\n{job[:JOB_CHARS]}")
@@ -54,7 +57,7 @@ def for_prompt(messages: Sequence[BaseMessage], summary: str, cfg: AppConfig,
         parts.append("[Recent conversation]\n" + transcript(messages, cfg))
     elif summary:
         parts.append("[Current conversation]\nNo messages yet.")
-    else:
+    elif not parts:
         return NO_HISTORY
 
     return "\n\n".join(parts)

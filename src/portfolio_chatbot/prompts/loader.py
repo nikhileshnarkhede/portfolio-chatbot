@@ -180,6 +180,10 @@ def facts_prompt(cfg: AppConfig) -> PromptTemplate:
     return as_template(load_prompt(cfg, cfg.prompts.facts))
 
 
+def followup_prompt(cfg: AppConfig) -> PromptTemplate:
+    return as_template(load_prompt(cfg, cfg.prompts.followup))
+
+
 def active_prompts(cfg: AppConfig) -> dict[str, PromptSpec]:
     """Every prompt this config selects, loaded and validated.
 
@@ -192,6 +196,7 @@ def active_prompts(cfg: AppConfig) -> dict[str, PromptSpec]:
         "query_expansion": load_prompt(cfg, cfg.prompts.query_expansion),
         "job_match": load_prompt(cfg, cfg.prompts.job_match),
         "facts": load_prompt(cfg, cfg.prompts.facts),
+        "followup": load_prompt(cfg, cfg.prompts.followup),
     }
 
 
@@ -208,5 +213,5 @@ def clear_cache() -> None:
 
 __all__ = [
     "PromptSpec", "load_prompt", "as_template", "system_prompt", "summarizer_prompt",
-    "query_expansion_prompt", "job_match_prompt", "facts_prompt", "active_prompts", "list_prompts", "placeholders", "clear_cache",
+    "query_expansion_prompt", "job_match_prompt", "facts_prompt", "followup_prompt", "active_prompts", "list_prompts", "placeholders", "clear_cache",
 ]

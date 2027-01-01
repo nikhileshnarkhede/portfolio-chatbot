@@ -18,7 +18,7 @@ import pytest
 from portfolio_chatbot import call_booking as cb
 from portfolio_chatbot import resume_mail
 from portfolio_chatbot.config import PROJECT_ROOT
-from ui.components import booking
+from ui.components import booking, codes
 
 PACIFIC, EASTERN = ZoneInfo("America/Los_Angeles"), ZoneInfo("America/New_York")
 MEET = "https://meet.google.com/abc-defg-hij"
@@ -304,16 +304,16 @@ def test_a_code_stops_working_after_a_while_or_too_many_tries(calls, monkeypatch
     app, booked, mails, slots = calls
     _say(app, f"Book a call {cb.say(slots[7])}, b@acme.com")
     _say(app, "Bo Li")
-    for _ in range(booking.CODE_TRIES):
+    for _ in range(codes.CODE_TRIES):
         assert "isn't the code" in _say(app, _wrong(_code(mails)))
     assert "too many tries" in _say(app, _code(mails))
     next(b for b in app.button if b.label == booking.RESEND).click().run()
-    monkeypatch.setattr(booking, "CODE_MINUTES", -1)
+    monkeypatch.setattr(codes, "CODE_MINUTES", -1)
     assert "expired" in _say(app, _code(mails))
-    monkeypatch.setattr(booking, "CODE_MINUTES", 10)
-    assert "6-digit" in _say(app, "I didn't get it?") and len(mails) == booking.CODES_PER_ADDRESS
+    monkeypatch.setattr(codes, "CODE_MINUTES", 10)
+    assert "6-digit" in _say(app, "I didn't get it?") and len(mails) == codes.CODES_PER_ADDRESS
     assert "can't email more codes" in _say(app, "send a new code")
-    assert not booked and len(mails) == booking.CODES_PER_ADDRESS
+    assert not booked and len(mails) == codes.CODES_PER_ADDRESS
 
 
 @pytest.mark.ui

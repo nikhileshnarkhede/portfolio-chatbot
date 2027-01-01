@@ -200,8 +200,10 @@ class GraphState(TypedDict, total=False):
     # The job the visitor is hiring for. Like `summary`, absent from `new_turn`
     # unless given: it must persist, so later answers can relate to it.
     job: str
+    visitor: str              # what is known about them, as lines for the prompt
 
     # ---- retrieval ----
+    resolved_question: str    # a follow-up written out in full, "" for any other question
     expanded_question: str    # after nodes/expand_query.py; ranking reads this
     route: RouteDecision
     documents: list[Document]
@@ -256,6 +258,8 @@ def new_turn(
     index_fingerprint: str,
     summary: str | None = None,
     job: str | None = None,
+    known_job: str | None = None,
+    visitor: str = "",
 ) -> GraphState:
     """Build the initial state for one turn.
 
@@ -274,6 +278,9 @@ def new_turn(
     silently undoing summarization the moment it happened. Pass a value only
     when driving the graph WITHOUT a checkpointer, where nothing else carries
     it forward.
+
+    `job` starts a comparison with that job. `known_job` is one from an earlier
+    visit: later answers can relate to it, but nothing is compared.
     """
     state: dict = {
         "turn_id": uuid.uuid4().hex[:12],
@@ -282,6 +289,8 @@ def new_turn(
         "index_fingerprint": index_fingerprint,
         "question": question,
         "matching": job is not None,
+        "visitor": visitor,
+        "resolved_question": "",
         "expanded_question": "",
         "route": RouteDecision(matched=False, rule_name=None, matched_keyword=None, chunk_types=[]),
         "documents": [],
@@ -304,8 +313,8 @@ def new_turn(
     }
     if summary is not None:
         state["summary"] = summary
-    if job is not None:
-        state["job"] = job
+    if job is not None or known_job:
+        state["job"] = known_job if job is None else job
     return cast(GraphState, state)
 
 
@@ -348,6 +357,7 @@ EVAL_FIELDS: tuple[str, ...] = (
     "run_fingerprint",
     "index_fingerprint",
     "question",
+    "resolved_question",
     "expanded_question",
     "route",
     "retrieval_mode",

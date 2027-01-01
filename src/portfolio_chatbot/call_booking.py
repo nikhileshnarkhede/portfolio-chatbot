@@ -79,16 +79,16 @@ def book(url: str, key: str, start: datetime, name: str, email: str) -> str:
 
 
 def code_message(code: str, minutes: int, sender_name: str, sender: str, reply_to: str,
-                 recipient: str) -> EmailMessage:
+                 recipient: str, purpose: str = "book a call") -> EmailMessage:
     """Proves the address is the visitor's. Nothing they typed is in it, so it
     can't carry somebody's message to a stranger."""
     message = EmailMessage()
-    message["Subject"] = f"{code} is your code to book a call"
+    message["Subject"] = f"{code} is your code to {purpose}"
     message["From"] = formataddr((sender_name, sender))
     message["Reply-To"] = reply_to
     message["To"] = recipient
     message.set_content(f"Your code is {code}\n\n"
-                        f"Type it in the chat to book your call with {sender_name}. "
+                        f"Type it in the chat with {sender_name}'s AI clone to {purpose}. "
                         f"It works for {minutes} minutes.\n\n"
                         "If you didn't ask for this, you can ignore this email.")
     return message

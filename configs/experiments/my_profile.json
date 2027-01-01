@@ -72,7 +72,11 @@
     "_booking_note": "Off. To add a Book a call button, see docs/MAKE_YOUR_OWN.md.",
     "booking": null,
     "_question_report_note": "Off. To be emailed what visitors ask, see docs/MAKE_YOUR_OWN.md.",
-    "question_report": null
+    "question_report": null,
+    "_keep_chat_note": "Off. To offer visitors a copy of the chat, and to remember them, see docs/MAKE_YOUR_OWN.md.",
+    "keep_chat": null,
+    "_learning_log_note": "Off. To keep answers and votes in a Google Sheet, see docs/MAKE_YOUR_OWN.md.",
+    "learning_log": null
   },
 
   "run": {

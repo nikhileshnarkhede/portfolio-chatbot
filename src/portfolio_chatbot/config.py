@@ -188,6 +188,8 @@ class ExpansionRule(_Base):
 class QueryExpansionConfig(_Base):
     enabled: bool
     mode: Literal["keyword_rules", "llm", "none"]
+    #: Write a follow-up out in full, from the conversation, before the search.
+    follow_ups: bool = False
     rules: list[ExpansionRule]
 
 
@@ -329,6 +331,7 @@ class PromptsConfig(_Base):
     summarizer: str
     job_match: str
     facts: str
+    followup: str
 
 
 class MemoryConfig(_Base):
@@ -511,6 +514,34 @@ class QuestionReportConfig(_Base):
     smtp_port: int = Field(default=465, gt=0)
 
 
+class KeepChatConfig(_Base):
+    """Email a visitor their conversation, and know them next time. Texts for that."""
+    #: How many questions before it is offered.
+    after_questions: int = Field(default=3, gt=0)
+    offer: str
+    copy_label: str
+    remember_label: str
+    #: What remembering means, under its box.
+    remember_note: str
+    #: The button on the first screen for somebody who was here before.
+    returning: str
+    subject: str
+    #: Lines above and below the conversation in the email.
+    intro: list[str]
+    footer: list[str]
+
+
+class LearningLogConfig(_Base):
+    """Questions, answers and votes in the owner's Google Sheet."""
+    #: The evening of the weekly email, at `question_report.send_at`.
+    weekly_on: Literal["monday", "tuesday", "wednesday", "thursday", "friday", "saturday",
+                       "sunday"] = "sunday"
+    #: Asked under an answer, beside a thumb up and a thumb down.
+    ask: str = "Was this helpful?"
+    #: Told to visitors before they ask anything.
+    notice: str = Field(min_length=1)
+
+
 class UIConfig(_Base):
     page_title: str
     page_icon: str
@@ -541,6 +572,10 @@ class UIConfig(_Base):
     voice: VoiceConfig | None = None
     #: None keeps no record of what visitors ask.
     question_report: QuestionReportConfig | None = None
+    #: None offers neither a copy of the chat nor to remember the visitor.
+    keep_chat: KeepChatConfig | None = None
+    #: None keeps no answers and asks for no votes.
+    learning_log: LearningLogConfig | None = None
     #: Links under an answer to the projects, papers and certificates it names.
     show_proof: bool = False
 

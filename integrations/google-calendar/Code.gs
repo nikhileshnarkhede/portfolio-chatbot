@@ -3,7 +3,9 @@
  *
  * Runs in your own Google account, for free. The chatbot can ask which times are
  * free and book one of them. It also keeps visitors' questions here until they
- * are emailed to you, so a restart doesn't lose them. It can do nothing else.
+ * are emailed to you, so a restart doesn't lose them, a short note about each
+ * visitor who asked to be remembered, and a log of questions and answers in a
+ * Google Sheet that it made itself. It can't open any other file of yours.
  * It never sees what is in your calendar. The rules are enforced here, so they
  * hold whatever the chatbot sends. Setup: docs/MAKE_YOUR_OWN.md.
  *
@@ -17,6 +19,12 @@ const MIN_NOTICE_HOURS = 4;
 const MAX_DAYS_AHEAD = 60;
 const MAX_BOOKINGS_PER_DAY = 5;
 const MAX_QUESTIONS_KEPT = 300; // Google allows a script 500 KB
+const MAX_NOTES = 200;
+const NOTE_DAYS = 180;
+const SHEET_TITLE = 'Chatbot learning log';
+const TAB = 'Questions';
+const COLUMNS = ['Time', 'Visit', 'Question', 'Answer', 'Topic', 'Outcome', 'Helpful', 'Id'];
+const MAX_ROWS_READ = 1000;
 
 /** Run this once by hand. It asks for access and prints the chatbot's key. */
 function setup() {
@@ -24,6 +32,16 @@ function setup() {
   if (!store.getProperty('KEY')) {
     store.setProperty('KEY', (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''));
   }
+  if (!store.getProperty('SHEET')) {
+    const sheet = Sheets.Spreadsheets.create({
+      properties: { title: SHEET_TITLE },
+      sheets: [{ properties: { title: TAB, gridProperties: { frozenRowCount: 1 } } }],
+    });
+    Sheets.Spreadsheets.Values.append({ values: [COLUMNS] }, sheet.spreadsheetId, TAB + '!A1',
+      { valueInputOption: 'RAW' });
+    store.setProperty('SHEET', sheet.spreadsheetId);
+  }
+  console.log('Learning log: https://docs.google.com/spreadsheets/d/' + store.getProperty('SHEET'));
   console.log('Free times found: ' + freeTimes_().length);
   console.log('BOOKING_SCRIPT_KEY = "' + store.getProperty('KEY') + '"');
 }
@@ -39,6 +57,14 @@ function doPost(e) {
     else if (request.action === 'keep') answer = keep_(request);
     else if (request.action === 'kept') answer = kept_();
     else if (request.action === 'forget') answer = forget_(request);
+    else if (request.action === 'about') answer = about_();
+    else if (request.action === 'remember') answer = remember_(request);
+    else if (request.action === 'recall') answer = recall_(request);
+    else if (request.action === 'unremember') answer = unremember_(request);
+    else if (request.action === 'log') answer = log_(request);
+    else if (request.action === 'vote') answer = vote_(request);
+    else if (request.action === 'logged') answer = logged_(request);
+    else if (request.action === 'weekly_sent') answer = weeklySent_(request);
     else answer = { error: 'request' };
   } catch (problem) {
     console.error(problem);
@@ -182,4 +208,95 @@ function forget_(request) {
 
 function isQuestion_(name) {
   return /^Q[0-9a-f]{32}$/.test(name);
+}
+
+/** What this version can do, so the chatbot offers nothing that would fail. */
+function about_() {
+  const store = PropertiesService.getScriptProperties();
+  return { can: ['remember'].concat(store.getProperty('SHEET') ? ['log'] : []) };
+}
+
+/** Notes are kept as properties named V and a scrambled address, never the address. */
+function remember_(request) {
+  const name = 'V' + String(request.id || '');
+  const note = request.note;
+  if (!isNote_(name) || !note || JSON.stringify(note).length > 3000) return { error: 'request' };
+  const store = PropertiesService.getScriptProperties();
+  const all = store.getProperties();
+  const now = Date.now() / 1000;
+  const others = Object.keys(all).filter((k) => isNote_(k) && k !== name)
+    .map((k) => ({ name: k, saved: JSON.parse(all[k]).saved }))
+    .sort((a, b) => b.saved - a.saved);
+  // Old ones go, and the oldest make room for a new one.
+  others.filter((n, i) => i >= MAX_NOTES - 1 || n.saved < now - NOTE_DAYS * 86400)
+    .forEach((n) => store.deleteProperty(n.name));
+  store.setProperty(name, JSON.stringify({ saved: now, note: note }));
+  return { remembered: true };
+}
+
+function recall_(request) {
+  const name = 'V' + String(request.id || '');
+  const kept = isNote_(name) && PropertiesService.getScriptProperties().getProperty(name);
+  const found = kept ? JSON.parse(kept) : null;
+  if (!found || found.saved < Date.now() / 1000 - NOTE_DAYS * 86400) return { note: null };
+  return found;
+}
+
+function unremember_(request) {
+  const name = 'V' + String(request.id || '');
+  if (!isNote_(name)) return { error: 'request' };
+  PropertiesService.getScriptProperties().deleteProperty(name);
+  return { forgotten: true };
+}
+
+function isNote_(name) {
+  return /^V[0-9a-f]{32}$/.test(name);
+}
+
+function sheet_() {
+  const id = PropertiesService.getScriptProperties().getProperty('SHEET');
+  if (!id) throw new Error('Run setup first');
+  return id;
+}
+
+function when_(seconds) {
+  return Utilities.formatDate(new Date(seconds * 1000), Session.getScriptTimeZone(),
+    'yyyy-MM-dd HH:mm:ss');
+}
+
+/** RAW: a question that starts with "=" stays text and never runs as a formula. */
+function log_(request) {
+  const e = request.entry || {};
+  const id = String(request.id || '');
+  if (!/^[0-9a-f]{32}$/.test(id)) return { error: 'request' };
+  const text = (value, most) => String(value || '').slice(0, most);
+  Sheets.Spreadsheets.Values.append({
+    values: [[when_(Number(e.asked)), text(e.visit, 20), text(e.question, 500),
+      text(e.answer, 4000), text(e.topic, 40), text(e.outcome, 20), '', id]],
+  }, sheet_(), TAB + '!A1', { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' });
+  return { logged: id };
+}
+
+function vote_(request) {
+  if (['yes', 'no'].indexOf(request.vote) === -1) return { error: 'request' };
+  const ids = Sheets.Spreadsheets.Values.get(sheet_(), TAB + '!H:H').values || [];
+  const row = ids.map((r) => r[0]).lastIndexOf(String(request.id || '-'));
+  if (row < 1) return { error: 'request' };
+  Sheets.Spreadsheets.Values.update({ values: [[request.vote]] }, sheet_(), TAB + '!G' + (row + 1),
+    { valueInputOption: 'RAW' });
+  return { voted: true };
+}
+
+/** The questions since a moment, and when the last weekly email went out. */
+function logged_(request) {
+  const from = when_(Number(request.since) || 0);
+  const rows = (Sheets.Spreadsheets.Values.get(sheet_(), TAB + '!A2:G').values || [])
+    .filter((r) => String(r[0]) >= from);
+  const sent = PropertiesService.getScriptProperties().getProperty('WEEKLY');
+  return { rows: rows.slice(-MAX_ROWS_READ), weekly: Number(sent || 0) };
+}
+
+function weeklySent_(request) {
+  PropertiesService.getScriptProperties().setProperty('WEEKLY', String(Number(request.at) || 0));
+  return { noted: true };
 }

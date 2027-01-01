@@ -62,6 +62,15 @@
       "description": "LLM-based query rewriting. NOT used by default: retrieval.query_expansion.mode is 'keyword_rules', which needs no prompt. Set mode to 'llm' to activate. Written to resolve follow-up pronouns into standalone queries, which the keyword rules cannot do.",
       "evaluated": false
     },
+    "followup.v1": {
+      "path": "prompts/followup/v1.md",
+      "family": "followup",
+      "version": 1,
+      "input_variables": ["chat_history", "question"],
+      "status": "active",
+      "description": "Rewrites a follow-up such as 'tell me more about that one' as a full question, using the conversation. Used before the search when retrieval.query_expansion.follow_ups is true. Names nobody, so forks can use it as is.",
+      "evaluated": false
+    },
     "summarizer.v1": {
       "path": "prompts/summarizer/v1.md",
       "family": "summarizer",

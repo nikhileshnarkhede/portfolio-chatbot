@@ -244,8 +244,15 @@ the guest is invited only once Google has made the link.
    BOOKING_SCRIPT_KEY = "the key that setup printed"
    ```
 
+`setup` also makes a Google Sheet, "Chatbot learning log", for the questions below.
+The script can open only files it made itself, not the rest of your Drive.
+
+**Already have an older copy of the script?** Replace both files, run `setup` again
+and allow the new access. Then choose **Deploy**, **Manage deployments**, the pencil,
+**New version**, **Deploy**. The URL and the key stay the same.
+
 Keep the key private: anyone with both values can see your free times, book
-calls and read questions not emailed yet. To change it, delete `KEY` under
+calls, and read the questions, the learning log and the notes about visitors. To change it, delete `KEY` under
 Script Properties and run `setup` again. Without these secrets, or without
 the email account, the bot gives your booking link instead.
 
@@ -260,6 +267,27 @@ A restart loses the questions not sent yet, unless you set up the script above:
 then each question is also saved in your own Google account until it is emailed.
 On Streamlit Cloud, have something open the app at least every 12 hours, or it
 is asleep when the report is due.
+
+**Can I see which answers were weak?**
+Yes. Set up the script and `question_report` above, then replace
+`"learning_log": null` with your own version of the `learning_log` block in
+`configs/default.json`. Each question, its answer and the visitor's vote become a row
+in your sheet. Email addresses, phone numbers and "my name is ..." are taken out first;
+a name mentioned any other way stays. Once a week, on `weekly_on`, an email lists the
+weak answers and what several visitors asked.
+
+The bot never learns from visitors by itself. You read the email and add what is
+missing to `resume.txt`.
+
+**Can visitors keep the conversation?**
+Yes. Replace `"keep_chat": null` with your own version of the `keep_chat` block. After a
+few questions the bot offers two things, each only after a code sent to the visitor's
+address is typed back:
+
+- **A copy by email.** Needs `SMTP_USER` and `SMTP_PASSWORD`.
+- **Remember me.** Also needs the script. A short note is kept for 180 days: role,
+  company, must-haves and topics, filed under a scrambled form of the address. The next
+  time they say "I've been here before". "Forget me" deletes it.
 
 **Can visitors talk to the bot?**
 Yes. The microphone works without setup on a 64-bit Intel or AMD machine with

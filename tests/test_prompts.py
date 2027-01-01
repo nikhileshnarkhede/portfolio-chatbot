@@ -122,7 +122,7 @@ def test_every_registered_prompt_loads(cfg, prompt_id):
 
 
 def test_active_prompts_covers_every_role(cfg):
-    assert set(active_prompts(cfg)) == {"system", "summarizer", "query_expansion", "job_match", "facts"}
+    assert set(active_prompts(cfg)) == {"system", "summarizer", "query_expansion", "job_match", "facts", "followup"}
 
 
 # ---------------------------------------------------------------- selection

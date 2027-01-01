@@ -206,6 +206,8 @@
     },
 
     "query_expansion": {
+      "_follow_ups_note": "A question that leans on the one before, such as 'tell me more about that one', is written out in full by the model before the search. Other questions cost no extra call.",
+      "follow_ups": true,
       "enabled": true,
       "mode": "keyword_rules",
       "rules": [
@@ -298,7 +300,8 @@
     "query_expansion": "query_expansion.v1",
     "summarizer": "summarizer.v1",
     "job_match": "job_match.v1",
-    "facts": "facts.v1"
+    "facts": "facts.v1",
+    "followup": "followup.v1"
   },
 
   "memory": {
@@ -493,6 +496,36 @@
       "send_at": "21:00",
       "timezone": "America/Los_Angeles",
       "notice": "Questions asked here are saved and sent to me, so I can improve the answers."
+    },
+
+    "_keep_chat_note": "After a few questions the clone offers to email the visitor a copy of the chat and to remember them. Each address is checked with a code. The copy needs SMTP_USER and SMTP_PASSWORD in secrets. Remembering also needs the Google script (integrations/google-calendar) and is not offered without it. null turns both off.",
+    "keep_chat": {
+      "after_questions": 3,
+      "offer": "Want to keep this conversation?",
+      "copy_label": "Email me a copy",
+      "remember_label": "Remember me for next time",
+      "remember_note": "I'd save a short note, such as the role and what we discussed. Not the chat and not your address.",
+      "returning": "I've been here before",
+      "subject": "Your conversation with Nikhilesh Narkhede's AI clone",
+      "intro": [
+        "Hi,",
+        "",
+        "Here is the conversation you had with my AI clone. It answers from my resume, and it can make mistakes, so please ask me about anything that matters."
+      ],
+      "footer": [
+        "To talk to the real me, just reply to this email.",
+        "",
+        "Nikhilesh Narkhede",
+        "",
+        "You received this because someone entered your address in my portfolio chatbot and typed back the code sent to it."
+      ]
+    },
+
+    "_learning_log_note": "Each question, its answer and the visitor's vote go to a Google Sheet made by the Google script, and a weekly email lists repeated questions and weak answers. Needs setup to have been run in the script, and question_report for the email. null turns it off.",
+    "learning_log": {
+      "weekly_on": "sunday",
+      "ask": "Was this helpful?",
+      "notice": "Questions and answers here are saved and sent to me, so I can improve them. Please leave out personal details."
     },
 
     "_voice_note": "Ask by microphone, hear the answer. Listening needs an Intel or AMD computer with Linux or Windows; speaking needs HF_TOKEN in secrets, from an account that accepted the terms of huggingface.co/neuphonic/neutts-mini-1. Whatever is missing is not shown. speaker: arthur or nora, unless VOICE_REPO in secrets names a private Hugging Face repository with your own voice (scripts/make_voice.py). pause_seconds of silence sends a recording. live names the switch for talking without clicks, where live_pause_seconds of silence is enough; null leaves it out. voice: null turns everything off.",

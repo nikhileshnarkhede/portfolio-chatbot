@@ -107,6 +107,15 @@ def _named(item: _Item, answer: str, lines: list[set[str]]) -> bool:
             and any(len(words & line) * 3 >= len(words) * 2 for line in lines))
 
 
+def named(answer: str, cfg: AppConfig) -> list[str]:
+    """The projects and papers an answer names or links to."""
+    items = _items(cfg.resume_path.read_text(encoding="utf-8"), cfg)
+    linked = {_key(url) for url in _URL.findall(answer)}
+    text, lines = _plain(answer), [set(_plain(line).split()) for line in answer.splitlines()]
+    return list(dict.fromkeys(i.proof.label for i in items if not i.exact
+                              and (i.urls & linked or _named(i, text, lines))))
+
+
 def find(question: str, answer: str, cfg: AppConfig) -> list[Proof]:
     """What backs this answer up, in resume order. Often nothing."""
     items = _items(cfg.resume_path.read_text(encoding="utf-8"), cfg)
@@ -134,4 +143,4 @@ def _asks_about(skill: str, question: str) -> bool:
                                    or (name.endswith("s ") and f"{name.rstrip()[:-1]} " in question))
 
 
-__all__ = ["MAX_SHOWN", "Proof", "find"]
+__all__ = ["MAX_SHOWN", "Proof", "find", "named"]

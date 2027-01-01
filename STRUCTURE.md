@@ -61,6 +61,11 @@ Blocks: `paths`, `ingestion`, `embedding`, `vectorstore`, `retrieval`, `llm`,
 | `proof.py` | Links under an answer: the resume items it names, or the projects that list the skill asked about. No model involved. |
 | `call_booking.py` | Reads a day and time from a message, matches it to the free times, and books through `integrations/google-calendar/`, a script in the owner's Google account. No model involved. |
 | `question_report.py` | Collects visitors' questions in memory and builds the report emailed to the owner once a day. |
+| `followup.py` | Spots a question that leans on the one before, so `expand_query` has it written out in full before the search. |
+| `visitor.py` | A short note about the visitor: role, company, must-haves, what was discussed. Plain rules, no model. |
+| `chat_copy.py` | The conversation as an email to the visitor. |
+| `learning_log.py` | Questions, answers and votes for the owner's Google Sheet, and the weekly email about them. |
+| `owner_script.py` | Talks to the same Google script about visitor notes and the learning log. |
 | `question_store.py` | Saves each question in the owner's Google account until it is emailed, so a restart loses none. |
 | `llm/provider.py` | Groq client factory, cached. Key resolved at runtime from four sources — env, secrets.toml, `GROQ_API_KEY_FILE`, `/run/secrets/groq_api_key` — never from config. |
 | `llm/fallback.py` | The rate-limit chain, as a pure function over a callable. Harvests TTFT and token usage off the raw chunks. |
