@@ -193,6 +193,8 @@ header[data-testid="stHeader"] :is(button, a, [role="button"]) * { pointer-event
 /* the answer, read aloud. Players after the first hold the rest of a long one. */
 [data-testid="stElementContainer"]:has(audio) ~ [data-testid="stElementContainer"]:has(audio) { display: none; }
 .st-key-voice_player { width: calc(100% - 2.9rem); margin-left: 2.9rem; }
+/* read by ui/live_screen.js, not by people */
+[data-testid="stElementContainer"]:has(.spoken-words), .spoken-words { display: none; }
 
 /* the next question, or the person */
 .st-key-next_steps { gap: 0; width: calc(100% - 2.9rem); margin-left: 2.9rem; padding-top: 0.5rem; border-top: 1px solid var(--dark-line); }

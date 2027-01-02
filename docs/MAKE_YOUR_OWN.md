@@ -312,6 +312,9 @@ accept the terms of [NeuTTS Mini 1](https://huggingface.co/neuphonic/neutts-mini
 
 With both halves working, a **Live interview** switch sits above the message box. It keeps
 the microphone open: a pause sends the question, and speaking over an answer stops it.
+While it is on, the chat makes room for a full screen with a sphere that moves with the
+voices and the words being said. Ending the interview goes back to the chat, where
+everything is written down. Addresses and codes are typed, so the chat returns for those.
 Headphones work best. `voice.live_pause_seconds` sets the pause, and `"live": null` in
 `voice` removes the switch.
 

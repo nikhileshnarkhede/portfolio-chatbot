@@ -37,6 +37,8 @@ VOICE_REPO_ENV = "VOICE_REPO"
 #: The two files in it, which scripts/make_voice.py writes.
 VOICE_FILE, VOICE_TEXT_FILE = "my_voice.mtv", "my_voice.txt"
 LISTEN_RATE = 16_000
+#: What the speaking model makes.
+SPEAK_RATE = 24_000
 
 _LIBRARY = {"linux": "libtinyasr.so", "win32": "tinyasr.dll"}
 _REPO = "TelegramMessenger/TinyASR"
@@ -209,6 +211,21 @@ class Speaker:
         out = io.BytesIO()
         soundfile.write(out, np.clip(samples, -1, 1), self._model.sample_rate, format="MP3")
         return out.getvalue()
+
+
+#: How often `levels` measures. The same in ui/live_screen.js.
+_LEVELS_PER_SECOND = 20
+
+
+def levels(sound: np.ndarray, rate: int = SPEAK_RATE) -> str:
+    """How loud a voice is from moment to moment, a digit from 0 to 9 for each."""
+    step = rate // _LEVELS_PER_SECOND
+    if not len(sound):
+        return ""
+    padded = np.pad(sound, (0, -len(sound) % step)).reshape(-1, step)
+    loudness = np.sqrt((padded ** 2).mean(axis=1))
+    top = max(float(np.percentile(loudness, 95)), 1e-4)
+    return "".join(str(int(x)) for x in np.clip(loudness / top * 9, 0, 9))
 
 
 #: The model stops a sentence after 30 seconds, which is about 550 characters.

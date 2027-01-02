@@ -1,6 +1,7 @@
-/* The live interview switch, above the message box. Colours come from styles.css. */
+/* The live interview: its switch above the message box, and the screen it opens.
+   Colours come from styles.css. */
 .live { display: flex; align-items: center; gap: 0.75rem; min-height: 44px; padding: 0 0.25rem; font-family: var(--font); }
-button {
+[role="switch"] {
     display: flex;
     align-items: center;
     gap: 0.6rem;
@@ -14,13 +15,54 @@ button {
     border-radius: 8px;
     cursor: pointer;
 }
-button:focus-visible { outline: 2px solid var(--link-dark); outline-offset: 2px; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--link-dark); outline-offset: 2px; }
 .track { flex: none; width: 44px; height: 26px; padding: 2px; box-sizing: border-box; background: var(--dark-line); border-radius: 13px; }
 .knob { display: block; width: 22px; height: 22px; background: #fff; border-radius: 50%; }
 [aria-checked="true"] .track { background: var(--blue); }
 [aria-checked="true"] .knob { transform: translateX(18px); }
-p { margin: 0; font-size: 0.875rem; line-height: 1.35; color: var(--on-dark-muted); }
+.live p { margin: 0; font-size: 0.875rem; line-height: 1.35; color: var(--on-dark-muted); }
 @media (prefers-reduced-motion: no-preference) {
     .track { transition: background 0.2s; }
     .knob { transition: transform 0.2s; }
+}
+
+/* ---------- The screen ---------- */
+dialog {
+    box-sizing: border-box;
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: clamp(1rem, 4dvh, 2rem) 1.5rem;
+    overflow-y: auto;
+    font-family: var(--font);
+    text-align: center;
+    color: var(--on-dark);
+    background: #000;
+    border: 0;
+}
+dialog[open] { display: flex; flex-direction: column; align-items: center; gap: clamp(0.5rem, 2dvh, 1.25rem); }
+dialog h2, dialog p { margin: 0; }
+dialog h2 { font-size: 1.0625rem; font-weight: 600; line-height: 1.35; letter-spacing: -0.012em; outline: none; }
+.voice-label { font-size: 0.875rem; line-height: 1.4; color: var(--on-dark-muted); }
+canvas { display: block; width: 100%; min-height: 120px; flex: 1 1 0; }
+.said { box-sizing: border-box; width: 100%; max-width: 680px; min-height: 7.25rem; }
+.words { font-size: 1.5rem; line-height: 1.4; letter-spacing: -0.012em; text-wrap: pretty; overflow-wrap: anywhere; }
+.words.quiet { color: var(--on-dark-muted); }
+.ahead { color: #77777d; }
+.links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1.5rem; }
+.links a { display: inline-flex; align-items: center; min-height: 44px; font-size: 1.0625rem; color: var(--link-dark); text-decoration: none; }
+.links a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.screen-status { font-size: 1.0625rem; line-height: 1.4; color: var(--on-dark-muted); }
+.controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
+.controls button { min-height: 48px; padding: 0 1.5rem; font: 500 1rem/1.3 var(--font); color: var(--on-dark); background: var(--dark-raised); border: 0; border-radius: 24px; cursor: pointer; }
+.controls .end { color: #1d1d1f; background: var(--on-dark); }
+@media (max-width: 560px) {
+    .words { font-size: 1.25rem; }
+    .said { min-height: 9.75rem; }
+}
+@media (max-height: 560px) {
+    .words { font-size: 1.125rem; }
+    .said { min-height: 6rem; }
 }

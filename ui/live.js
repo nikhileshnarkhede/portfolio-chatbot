@@ -8,6 +8,9 @@
 // Python gets `said` {audio: a WAV as base64, over: whether it stopped an answer}
 // and sends back two counts: `turns`, each time it has dealt with one, and
 // `ignored`, when that one was nothing.
+//
+// What the visitor sees meanwhile is `screen`, in ui/live_screen.js. While something
+// has to be typed (`hold`) it makes room for the page and the message box.
 
 const QUIET_OFF_MS = 180000;  // nobody is there: close the microphone
 const BEFORE_MS = 900;        // kept from before speech is noticed, so no word is cut
@@ -22,6 +25,8 @@ const STRICTER_DB = 10;
 const STRICTEST_DB = 40;
 const QUIET_DB = -58;         // never speech, however quiet the room
 const RATE = 16000;
+const NEXT_CLIP_MS = 700;     // for the player to go on with the rest of an answer
+const SENDING_MS = 1000;      // until the app starts to work on what was said
 
 // Runs beside the page, so a hidden tab does not slow it down.
 const METER = `registerProcessor("live-meter", class extends AudioWorkletProcessor {
@@ -52,19 +57,27 @@ const playing = () => [...document.querySelectorAll("audio")].some((a) => !a.pau
 const working = () => document.querySelector(
     '[data-testid="stApp"][data-test-script-state="running"]') !== null;
 
+// Between two clips of one answer nothing plays for a moment: still "speaking".
+const phaseNow = () => call?.hearing ? "hearing"
+    : playing() || call?.spoke && (working() || performance.now() - call.spoke < NEXT_CLIP_MS) ? "speaking"
+    : call?.sent && (working() || performance.now() - call.sent < SENDING_MS) ? "thinking"
+    : "turn";
+
 function show() {
     if (!page) return;
-    const button = page.parentElement.querySelector("button");
-    const status = page.parentElement.querySelector("[role=status]");
+    const button = page.parentElement.querySelector("[role=switch]");
+    const status = page.parentElement.querySelector(".live [role=status]");
     button.setAttribute("aria-checked", String(call !== null));
     const text = !call ? note
         : page.data.hold ? "Type this one below. The microphone is paused."
-        : call.hearing ? "Listening"
-        : playing() ? (stricter < 3 * STRICTER_DB ? "Speaking. Talk to interrupt me."
-            : "Speaking. With headphones you can interrupt me.")
-        : call.sent && working() ? "Thinking"
-        : "Your turn. Just talk.";
+        : { hearing: "Listening",
+            speaking: stricter < 3 * STRICTER_DB ? "Speaking. Talk to interrupt me."
+                : "Speaking. With headphones you can interrupt me.",
+            thinking: "Thinking",
+            turn: "Your turn. Just talk." }[phaseNow()];
     if (status.textContent !== text) status.textContent = text;
+    screen.say(text);
+    screen.open(call !== null && !page.data.hold);
 }
 
 // An answer that becomes ready while somebody is speaking waits. ui/voice.js pauses it.
@@ -102,7 +115,7 @@ async function start() {
             .connect(new BiquadFilterNode(audio, { type: "lowpass", frequency: 4000 }))
             .connect(meter, 0, 1);
         call = { stream, audio, rate: audio.sampleRate, before: [], levels: [], loudFor: 0,
-                 hearing: null, quietFor: 0, sent: false };
+                 hearing: null, level: 0, quietFor: 0, sent: 0, spoke: 0 };
         meter.port.onmessage = ({ data }) => call?.audio === audio && hear(data);
     } catch (error) {
         console.warn("Live interview:", error);
@@ -114,6 +127,7 @@ async function start() {
     stream.getTracks()[0].addEventListener("ended", () => stop("The microphone was disconnected."));
     stricter = 0;
     root.dataset.live = "on";
+    screen.fresh();
     page.setStateValue("live", true);
     show();
 }
@@ -123,6 +137,8 @@ function stop(why = "") {
     call.stream.getTracks().forEach((track) => track.stop());
     call.audio.close();
     call = held = null;
+    // Nobody is in the conversation any more. The answer stays on the page.
+    document.querySelectorAll("audio").forEach((a) => a.pause());
     note = why;
     delete root.dataset.live;
     page.setStateValue("live", false);
@@ -139,8 +155,10 @@ function hear({ raw, level }) {
     keep(call.before, BEFORE_MS);
 
     const speaking = playing();
+    if (speaking) call.spoke = performance.now();
     const room = [...call.levels].sort((a, b) => a - b)[Math.floor(call.levels.length / 10)];
     const loud = level > Math.max(room + ABOVE_ROOM_DB + (speaking ? stricter : 0), QUIET_DB);
+    call.level = Math.min(1, Math.max(0, (level - room - 5) / 25));
     call.loudFor = loud ? call.loudFor + step : Math.max(0, call.loudFor - step / 2);
 
     const heard = call.hearing;
@@ -178,7 +196,9 @@ function hear({ raw, level }) {
 }
 
 async function send(frames, rate) {
-    call.sent = true;
+    call.sent = performance.now();
+    call.spoke = 0;
+    screen.sent();
     const length = frames.reduce((sum, frame) => sum + frame.length, 0);
     const offline = new OfflineAudioContext(1, Math.ceil(length * RATE / rate), RATE);
     const buffer = offline.createBuffer(1, length, rate);
@@ -209,7 +229,8 @@ function wav(samples) {
 // Streamlit calls this at every run of the app.
 export default function (component) {
     page = component;
-    page.parentElement.querySelector("button").onclick = () => (call ? stop() : start());
+    screen.attach(page.parentElement);
+    page.parentElement.querySelector("[role=switch]").onclick = () => (call ? stop() : start());
     if (page.data.ignored > ignored) {
         if (held) stricter = Math.min(stricter + STRICTER_DB, STRICTEST_DB);
         if (!call?.hearing) goOn();

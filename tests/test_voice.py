@@ -18,6 +18,7 @@ from streamlit.testing.v1 import AppTest  # noqa: E402
 
 from ui.components import voice as voice_ui  # noqa: E402
 
+REAL_SPEAKER = voice.Speaker
 APP = str(PROJECT_ROOT / "ui" / "app.py")
 
 
@@ -247,6 +248,33 @@ def test_an_answer_goes_on_after_noise_and_ends_after_stop(live):
     live("Wait, stop.", over=True)
     live("", over=False)
     assert FakeSpeaker.said == ["I built it."]
+
+
+def test_leaving_the_interview_leaves_the_rest_unsaid(live, monkeypatch):
+    live.app.session_state.transcript = [
+        {"role": "user", "content": "Hi there"},
+        {"role": "assistant", "content": "I built it.", "pieces": ["I built it."], "made": []}]
+    monkeypatch.setattr(voice_ui, "_switch", lambda *_: False)
+    live.app.run()
+    assert not live.app.exception and FakeSpeaker.said == []
+    assert _listen_buttons(live.app)
+
+    monkeypatch.setattr(voice_ui, "_switch", lambda *_: True)
+    live.app.run()
+    assert FakeSpeaker.said == []
+
+
+def test_the_live_screen_gets_the_words_and_how_loud_they_are(live, monkeypatch):
+    monkeypatch.setattr("neutts.NeuTTSMini", FakeModel)
+    monkeypatch.setattr(voice, "Speaker", REAL_SPEAKER)
+    live("What did you build?")
+    assert live.app.session_state.transcript[-1]["spoken"] == [("I built projects.", "00")]
+
+
+def test_loudness_is_twenty_digits_a_second():
+    quiet, loud = np.zeros(24_000), np.full(24_000, 0.3)
+    assert voice.levels(np.concatenate([quiet, loud])) == "0" * 20 + "9" * 20
+    assert voice.levels(np.zeros(0)) == "" and len(voice.levels(np.zeros(1_300))) == 2
 
 
 class FakeListener:

@@ -6,7 +6,8 @@ visitor sees that text as their own message, so a misheard word is visible.
 Somebody who spoke hears the answer at once; somebody who typed gets a button.
 `ui/voice.js` sends the recording after a pause, and stops an answer that is
 being read when somebody starts to speak. With the "Live interview" switch on,
-`ui/live.js` keeps the microphone open and the two take turns without a click.
+`ui/live.js` keeps the microphone open and the two take turns without a click,
+on a screen of its own (`ui/live_screen.js`).
 
 Either half can be missing (no build for this machine, no Hugging Face token)
 and the chatbot is then the same without it.
@@ -15,6 +16,7 @@ and the chatbot is then the same without it.
 from __future__ import annotations
 
 import base64
+import json
 import logging
 import os
 from collections.abc import Iterator
@@ -98,14 +100,25 @@ def _keep_said() -> None:
 def _switch(cfg: AppConfig, hold: bool) -> bool:
     """Draw the switch. True while it is on."""
     settings, state = cfg.ui.voice, st.session_state
+    # Known for sure once it has spoken. Before that, what the owner set up.
+    own_voice = state.get("own_voice", bool(os.environ.get(voice.VOICE_REPO_ENV)))
     with st.bottom:
         return bool(st.components.v2.component(
             "live_interview",
             html=f"""<div class="live"><button type="button" role="switch" aria-checked="false">
                 <span class="track"><span class="knob"></span></span>{escape(settings.live)}</button>
-                <p role="status"></p></div>""",
+                <p role="status"></p></div>
+                <dialog aria-labelledby="who">
+                <div><h2 id="who" tabindex="-1" autofocus>{escape(cfg.ui.contact.name.split()[0])}'s AI clone</h2>
+                <p class="voice-label">{escape(settings.own_voice_label) if own_voice else ""}</p></div>
+                <canvas aria-hidden="true"></canvas>
+                <div class="said"><p class="words"></p><div class="links"></div></div>
+                <p class="screen-status" role="status"></p>
+                <div class="controls"><button type="button" class="toggle-words">Hide words</button>
+                <button type="button" class="end">End interview</button></div></dialog>""",
             css=(UI / "live.css").read_text(encoding="utf-8"),
-            js=(UI / "live.js").read_text(encoding="utf-8"),
+            js="\n".join((UI / name).read_text(encoding="utf-8")
+                         for name in ("live.js", "live_screen.js")),
         )(key="live_interview",
           data={"hold": hold, "pause_ms": round(settings.live_pause_seconds * 1000),
                 "max_ms": settings.max_seconds * 1000,
@@ -128,10 +141,20 @@ def converse(cfg: AppConfig, hold: bool) -> str | None:
         state.live_turns = state.get("live_turns", 0) + 1
         question = _question_in(cfg, said)
     state.live = _switch(cfg, hold)
+    if was_on and not state.live and not question:
+        _leave()
     if was_on != state.live and not question:
         # Moving the switch runs the app again, which cuts off an answer being made.
         question = _carry_on()
     return question
+
+
+def _leave() -> None:
+    """The interview is over, so what is not said yet is only written."""
+    state = st.session_state
+    state.pop("voice_reply", None)
+    if state.transcript and _unsaid(state.transcript[-1]):
+        state.transcript[-1]["dropped"] = True
 
 
 def _question_in(cfg: AppConfig, said: dict) -> str | None:
@@ -211,8 +234,10 @@ def _say(cfg: AppConfig, message: dict) -> None:
         if kept:
             _label(cfg, message)
             st.audio(kept[0] + bytes(len(transcript)), format="audio/mpeg", autoplay=True)
+            _captions(message)
         for clip in clips:
             st.audio(clip, format="audio/mpeg")
+            _captions(message)
             kept[1:] = [clip]
     except Exception:
         # Usually the token, or terms nobody accepted. Trying again costs a wait each time.
@@ -220,21 +245,31 @@ def _say(cfg: AppConfig, message: dict) -> None:
         st.session_state.voice_failed = True
         st.caption(NOT_SPOKEN)
         return
+    spoken = message.get("spoken", [])
     for earlier in transcript:
-        for key in ("audio", "pieces", "made"):
+        for key in ("audio", "pieces", "made", "spoken"):
             earlier.pop(key, None)
-    message["audio"] = kept
+    message["audio"], message["spoken"] = kept, spoken
+
+
+def _captions(message: dict) -> None:
+    """What is being said and how loud, unseen, for the live interview's screen."""
+    spoken = escape(json.dumps(message.get("spoken", [])), quote=False)
+    st.html(f'<div class="spoken-words">{spoken}</div>')
 
 
 def _make(cfg: AppConfig, message: dict, tick) -> Iterator[bytes]:
     """The clips of an answer. What an interrupted run made is used again."""
     speaker = _speaker(cfg.ui.voice.speaker, os.environ.get(voice.VOICE_REPO_ENV, ""))
-    message["own_voice"] = speaker.is_own
+    message["own_voice"] = st.session_state.own_voice = speaker.is_own
     if "pieces" not in message:
         first = {"first": voice.FIRST_PART_LIVE} if st.session_state.get("live") else {}
         message["pieces"] = list(voice.parts(voice.speakable(message["content"]), **first))
         message["made"] = []
-    return speaker.speak(message["pieces"], message["made"], tick)
+    for clip in speaker.speak(message["pieces"], message["made"], tick):
+        message["spoken"] = [(part, voice.levels(sound)) for part, sound
+                             in zip(message["pieces"], message["made"])]
+        yield clip
 
 
 def _label(cfg: AppConfig, message: dict) -> None:
